@@ -254,7 +254,7 @@ public sealed class ScreenshotPlugin : IPopBarPlugin
                 KeyRow("马赛克", () => d.KeyMosaic, v => d.KeyMosaic = v),
                 KeyRow("文字", () => d.KeyText, v => d.KeyText = v)),
             Form.Hint("「长截图」自动向下滚动拼接，「GIF」开始录制；结果存到上面的目录并复制到剪贴板。"),
-            Form.Hint("截图：拖动框选，单击选窗口，方向键微调，Esc 取消。贴图：拖动移动，滚轮缩放，Ctrl+滚轮调透明度，双击关闭。"));
+            Form.Hint("截图：拖动框选，单击选窗口，方向键微调，Esc 取消。贴图：拖动移动，滚轮缩放，Ctrl+滚轮 / Ctrl+↑↓ 或右键菜单滑块调透明度，双击关闭。"));
     }
 
     private FrameworkElement KeyRow(string label, Func<string> get, Action<string> set, string? hint = null) =>
