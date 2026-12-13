@@ -52,4 +52,41 @@ public class CaptureChainTests
     [InlineData("plain", "plain")]
     public void RichEdit_paragraph_marks_become_crlf(string raw, string expected) =>
         Assert.Equal(expected, NativeControlCaptureStrategy.NormalizeBreaks(raw));
+
+    [Theory]
+    [InlineData("\uFFFC", "")]
+    [InlineData(" \uFFFC \r\n", "  \r\n")]
+    [InlineData("hello\uFFFCworld", "helloworld")]
+    [InlineData("plain", "plain")]
+    [InlineData(null, "")]
+    public void Uia_clean_text_strips_embedded_object_placeholders(string? raw, string expected) =>
+        Assert.Equal(expected, UiaCaptureStrategy.CleanText(raw));
+
+    [Theory]
+    [InlineData("Win32", true)]
+    [InlineData("WPF", true)]
+    [InlineData("XAML", true)]
+    [InlineData("Chrome", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Chrome_is_not_trusted_to_settle_empty_uia_selections(string? frameworkId, bool expected) =>
+        Assert.Equal(expected, UiaCaptureStrategy.IsTrustedFramework(frameworkId));
+
+    [Fact]
+    public void Capture_forwards_drag_start_point_to_strategies()
+    {
+        CaptureContext? seen = null;
+        var strategy = new CaptureSpy(ctx => { seen = ctx; return CaptureAttempt.Got(new CapturedText("ok")); });
+        var got = new TextCapture([strategy]).Capture(300, 200, allowClipboard: false, Array.Empty<string>(), out var method, start: (100, 120));
+        Assert.Equal("ok", got?.Text);
+        Assert.Equal(CaptureMethod.Uia, method);
+        Assert.Equal((100, 120, 300, 200), (seen?.StartX, seen?.StartY, seen?.X, seen?.Y));
+    }
+
+    private sealed class CaptureSpy(Func<CaptureContext, CaptureAttempt> run) : ITextCaptureStrategy
+    {
+        public CaptureMethod Method => CaptureMethod.Uia;
+        public bool CanRun(CaptureContext ctx) => true;
+        public CaptureAttempt Capture(CaptureContext ctx) => run(ctx);
+    }
 }

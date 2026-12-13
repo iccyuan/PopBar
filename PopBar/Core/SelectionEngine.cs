@@ -35,6 +35,7 @@ internal sealed class SelectionEngine : IDisposable
     private int _downX, _downY;
     private long _downTicks;
     private bool _downInPopup;
+    private bool _downIBeam;
     /// <summary>
     /// This press is part of a multi-click (double, triple...). Judged like Windows does for the apps themselves:
     /// press-to-press within the double-click time and slop. Judging on release-to-release drifted from the app's
@@ -117,6 +118,7 @@ internal sealed class SelectionEngine : IDisposable
                 if (_popupVisible && !_chainDown) RequestHide();
                 NotifyOutsideClick(x, y);
                 _downX = x; _downY = y; _downTicks = now;
+                _downIBeam = IsIBeamCursor();
                 Interlocked.Increment(ref _seq);
                 break;
 
@@ -150,7 +152,8 @@ internal sealed class SelectionEngine : IDisposable
                 _lastUpTriggered = true;
                 int seq = Volatile.Read(ref _seq);
                 (int X, int Y)? start = drag ? (_downX, _downY) : null;
-                Enqueue(() => CaptureJob(seq, x, y, start, dbl, now, cfg, chain));
+                bool ibeam = _downIBeam || IsIBeamCursor();
+                Enqueue(() => CaptureJob(seq, x, y, start, dbl, shift, ibeam, now, cfg, chain));
                 break;
             }
 
@@ -299,9 +302,9 @@ internal sealed class SelectionEngine : IDisposable
 
     // ------------------------------------------------------------------ worker
 
-    private void CaptureJob(int seq, int x, int y, (int X, int Y)? start, bool dbl, long upTicks, AppConfig cfg, bool update = false)
+    private void CaptureJob(int seq, int x, int y, (int X, int Y)? start, bool dbl, bool shift, bool ibeam, long upTicks, AppConfig cfg, bool update = false)
     {
-        if (CaptureAndShow(seq, x, y, start, dbl, upTicks, cfg, update) || !update) return;
+        if (CaptureAndShow(seq, x, y, start, dbl, shift, ibeam, upTicks, cfg, update) || !update) return;
         // A chain click that selected nothing (many apps restart the count after a triple click, collapsing the
         // selection) must not leave the bar up with stale text. But hiding at once makes the bar flicker when the
         // next click of the chain selects again, so wait out the double-click window first; any further click
@@ -314,7 +317,7 @@ internal sealed class SelectionEngine : IDisposable
     }
 
     /// <summary>False when nothing was shown (no text, no actions, superseded...).</summary>
-    private bool CaptureAndShow(int seq, int x, int y, (int X, int Y)? start, bool dbl, long upTicks, AppConfig cfg, bool update)
+    private bool CaptureAndShow(int seq, int x, int y, (int X, int Y)? start, bool dbl, bool shift, bool ibeam, long upTicks, AppConfig cfg, bool update)
     {
         long wait = upTicks + cfg.ShowDelayMs - Environment.TickCount64;
         if (wait > 0) Thread.Sleep((int)wait);
@@ -331,9 +334,9 @@ internal sealed class SelectionEngine : IDisposable
             if (cfg.ExcludedApps.Any(p => string.Equals(p.Trim(), proc, StringComparison.OrdinalIgnoreCase))) return false;
         }
 
-        bool allowClipboard = !cfg.ClipboardFallbackOff && (cfg.ClipboardFallbackAlways || dbl || IsIBeamCursor());
+        bool allowClipboard = !cfg.ClipboardFallbackOff && (cfg.ClipboardFallbackAlways || dbl || shift || ibeam || IsIBeamCursor());
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var captured = _capture.Capture(x, y, allowClipboard, cfg.NoClipboardApps, out var method);
+        var captured = _capture.Capture(x, y, allowClipboard, cfg.NoClipboardApps, out var method, start);
         if (seq != Volatile.Read(ref _seq)) return false;
         var text = captured?.Text;
         if (string.IsNullOrWhiteSpace(text)) return false;

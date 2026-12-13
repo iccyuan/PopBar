@@ -48,11 +48,16 @@ internal sealed class Ia2CaptureStrategy : ITextCaptureStrategy
         var walk = new Walk();
         walk.Collect(text, 0);
         // "No selection" is final only where the selection lives on the focused object itself: a document or a text field.
-        bool settled = Role(acc) is ROLE_SYSTEM_DOCUMENT or ROLE_SYSTEM_TEXT;
+        // Chromium / Edge windows are never settled on empty: PDF viewers, canvas docs, Shadow DOM and Monaco hide selections from IA2 too.
+        bool settled = !IsChromium(ctx) && Role(acc) is ROLE_SYSTEM_DOCUMENT or ROLE_SYSTEM_TEXT;
         var s = walk.Result();
         if (s.Length > MaxChars) return CaptureAttempt.NoSelection;
         return CaptureAttempt.From(s, TextBounds.Plausible(walk.Bounds(), ctx), settled);
     }
+
+    private static bool IsChromium(CaptureContext ctx) =>
+        GetWindowClass(ctx.ForegroundWindow).StartsWith("Chrome_", StringComparison.Ordinal)
+        || GetWindowClass(ctx.FocusWindow).StartsWith("Chrome_", StringComparison.Ordinal);
 
     /// <summary>Follow accFocus down to the deepest focused object (it stops at an object that reports itself or a simple child).</summary>
     private static IAccessible Focused(IAccessible acc)

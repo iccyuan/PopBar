@@ -11,6 +11,9 @@ internal sealed record CaptureContext(int X, int Y, IntPtr ForegroundWindow, str
 {
     /// <summary>The control with keyboard focus inside the foreground window (the window itself when unknown).</summary>
     public IntPtr FocusWindow { get; init; } = ForegroundWindow;
+    /// <summary>Where a drag selection started (mouse-down), when known; null for double / shift clicks.</summary>
+    public int? StartX { get; init; }
+    public int? StartY { get; init; }
 }
 
 /// <summary>A read selection; <paramref name="Bounds"/> is the selected text's on-screen rectangle (physical pixels) when known.</summary>
@@ -56,11 +59,16 @@ internal sealed class TextCapture
     }) { }
     public TextCapture(IEnumerable<ITextCaptureStrategy> strategies) => _strategies = strategies.ToList();
 
-    public CapturedText? Capture(int x, int y, bool allowClipboard, IReadOnlyCollection<string> noClipboardApps, out CaptureMethod method)
+    public CapturedText? Capture(int x, int y, bool allowClipboard, IReadOnlyCollection<string> noClipboardApps, out CaptureMethod method, (int X, int Y)? start = null)
     {
         method = CaptureMethod.None;
         IntPtr fg = GetForegroundWindow();
-        var ctx = new CaptureContext(x, y, fg, fg == IntPtr.Zero ? "" : GetWindowProcessName(fg), allowClipboard, noClipboardApps) { FocusWindow = GetFocusedControl(fg) };
+        var ctx = new CaptureContext(x, y, fg, fg == IntPtr.Zero ? "" : GetWindowProcessName(fg), allowClipboard, noClipboardApps)
+        {
+            FocusWindow = GetFocusedControl(fg),
+            StartX = start?.X,
+            StartY = start?.Y,
+        };
         foreach (var s in _strategies)
         {
             if (!s.CanRun(ctx)) continue;
@@ -109,16 +117,24 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
 {
     /// <summary>
     /// UIA frameworks whose TextPattern reports the selection faithfully, so "no selection" there is final. Chromium
-    /// counts only for web documents: an Edit inside it may be a stand-in (Monaco's hidden textarea) that lags the editor.
+    /// ("Chrome") is intentionally excluded: web pages can host PDF viewers, canvas editors (Feishu / Google Docs /
+    /// Figma), Shadow DOM, Monaco / CodeMirror or out-of-process iframes whose selection is invisible to UIA.
     /// </summary>
     private static readonly HashSet<string> TrustedFrameworks = new(StringComparer.OrdinalIgnoreCase) { "Win32", "WPF", "WinForm", "XAML", "DirectUI" };
-    /// <summary>How many parents to climb looking for a TextPattern (a click lands on a text run, the pattern sits on its document).</summary>
-    private const int MaxAncestors = 6;
+    /// <summary>How many parents to climb looking for a TextPattern (modern web DOMs routinely nest 15-40 levels deep).</summary>
+    private const int MaxAncestors = 64;
     /// <summary>
     /// Chromium answers the first query after it switches its accessibility on with text but no geometry yet; one retry
     /// after this many ms gets the rectangles.
     /// </summary>
     private const int GeometryRetryMs = 60;
+    /// <summary>
+    /// On a freshly opened Chromium tab whose accessibility tree is still cold, the first GetSelection() wakes the
+    /// renderer up and returns empty; one short retry catches the newly synced selection without touching the clipboard.
+    /// </summary>
+    private const int LazyAccessibilityRetryMs = 50;
+    /// <summary>Embedded-object placeholder (U+FFFC) that Chromium emits for iframes, inputs, images and inline widgets.</summary>
+    private const char ObjectReplacement = '\uFFFC';
 
     private IUIAutomation? _uia;
 
@@ -146,34 +162,140 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
         }
     }
 
-    public CaptureAttempt Capture(CaptureContext ctx)
+    private sealed class ProbeState
     {
-        try
-        {
-            var focused = SelectionOf(Uia.GetFocusedElement(), ctx);
-            if (!string.IsNullOrEmpty(focused.Text?.Text)) return focused;
-            var under = SelectionOf(Uia.ElementFromPoint(new tagPOINT { x = ctx.X, y = ctx.Y }), ctx);
-            if (!string.IsNullOrEmpty(under.Text?.Text)) return under;
-            return focused.Settled || under.Settled ? CaptureAttempt.NoSelection : CaptureAttempt.Unsupported;
-        }
-        catch
-        {
-            _uia = null; // recreate a broken COM proxy next time
-            throw;
-        }
+        public List<IUIAutomationElement> Checked { get; } = new();
+        public List<IUIAutomationTextPattern> ChromeDocs { get; } = new();
+        public bool Settled { get; set; }
+        public bool Password { get; set; }
     }
 
-    private CaptureAttempt SelectionOf(IUIAutomationElement? el, CaptureContext ctx)
+    public CaptureAttempt Capture(CaptureContext ctx)
     {
-        if (el == null) return CaptureAttempt.Unsupported;
-        if (el.CurrentIsPassword != 0) return CaptureAttempt.NoSelection;
-        var pat = TextPatternOf(ref el);
-        if (pat == null || el == null) return CaptureAttempt.Unsupported;
-        bool settled = IsTrusted(el);
+        var state = new ProbeState();
+        int failures = 0;
+        Exception? lastError = null;
+
+        CapturedText? Probe(Func<IUIAutomationElement?> get)
+        {
+            try
+            {
+                return SelectionOf(get(), ctx, state);
+            }
+            catch (Exception ex)
+            {
+                failures++;
+                lastError = ex;
+                return null;
+            }
+        }
+
+        // Guard each probe individually: Chromium frequently throws transient COM errors (e.g. 0x80040201) on
+        // GetFocusedElement during DOM / popup transitions while ElementFromPoint still succeeds.
+        int totalProbes = 0;
+        var probes = new List<Func<IUIAutomationElement?>>(4)
+        {
+            () => Uia.GetFocusedElement(),
+            () => Uia.ElementFromPoint(new tagPOINT { x = ctx.X, y = ctx.Y }),
+        };
+        if (ctx.StartX is { } sx && ctx.StartY is { } sy)
+        {
+            probes.Add(() => Uia.ElementFromPoint(new tagPOINT { x = sx, y = sy }));
+            int mx = sx + (ctx.X - sx) / 2, my = sy + (ctx.Y - sy) / 2;
+            if ((mx != sx || my != sy) && (mx != ctx.X || my != ctx.Y))
+                probes.Add(() => Uia.ElementFromPoint(new tagPOINT { x = mx, y = my }));
+        }
+
+        foreach (var p in probes)
+        {
+            totalProbes++;
+            if (Probe(p) is { } got) return CaptureAttempt.Got(got);
+            if (state.Password) return CaptureAttempt.NoSelection;
+        }
+
+        if (state.ChromeDocs.Count > 0)
+        {
+            Thread.Sleep(LazyAccessibilityRetryMs);
+            foreach (var pat in state.ChromeDocs)
+            {
+                try
+                {
+                    if (ReadSelection(pat, ctx) is { } got) return CaptureAttempt.Got(got);
+                }
+                catch { /* document navigated away or stale proxy */ }
+            }
+        }
+
+        if (failures == totalProbes && lastError != null)
+        {
+            _uia = null; // recreate a broken COM proxy next time
+            throw lastError;
+        }
+
+        return state.Settled ? CaptureAttempt.NoSelection : CaptureAttempt.Unsupported;
+    }
+
+    private CapturedText? SelectionOf(IUIAutomationElement? cur, CaptureContext ctx, ProbeState state)
+    {
+        if (cur == null) return null;
+        var walker = Uia.ControlViewWalker;
+        for (int i = 0; cur != null && i <= MaxAncestors; i++)
+        {
+            if (cur.CurrentIsPassword != 0) { state.Password = true; return null; }
+            int ct = cur.CurrentControlType;
+            bool ownContainer = ct is UIA_ControlTypeIds.UIA_DocumentControlTypeId or UIA_ControlTypeIds.UIA_EditControlTypeId;
+
+            if (ownContainer)
+            {
+                bool seen = AlreadyChecked(cur, state);
+                if (!seen && TryContainer(cur, ctx, state) is { } ownGot) return ownGot;
+                if (state.Password) return null;
+                if (seen) break; // this container and its ancestors were already checked by an earlier probe
+            }
+
+            // Text nodes in Chromium / Edge expose BOTH TextPattern (often empty or clipped to one run) AND
+            // TextChildPattern whose TextContainer jumps straight to the enclosing Document / Edit regardless of depth.
+            IUIAutomationElement? jumped = null;
+            bool jumpedSeen = false;
+            if (cur.GetCurrentPattern(UIA_PatternIds.UIA_TextChildPatternId) is IUIAutomationTextChildPattern tcp)
+            {
+                try { jumped = tcp.TextContainer; }
+                catch { jumped = null; }
+                if (jumped != null)
+                {
+                    jumpedSeen = AlreadyChecked(jumped, state);
+                    if (!jumpedSeen && TryContainer(jumped, ctx, state) is { } got) return got;
+                    if (state.Password) return null;
+                }
+            }
+
+            if (!ownContainer && !AlreadyChecked(cur, state) && TryContainer(cur, ctx, state) is { } fallbackGot) return fallbackGot;
+            if (state.Password) return null;
+
+            if (jumpedSeen || ct == UIA_ControlTypeIds.UIA_WindowControlTypeId) break;
+            var nextFrom = jumped != null && !SameElement(jumped, cur) ? jumped : cur;
+            if (nextFrom.CurrentControlType == UIA_ControlTypeIds.UIA_WindowControlTypeId) break;
+            cur = walker.GetParentElement(nextFrom);
+        }
+        return null;
+    }
+
+    private CapturedText? TryContainer(IUIAutomationElement el, CaptureContext ctx, ProbeState state)
+    {
+        if (el.CurrentIsPassword != 0) { state.Password = true; return null; }
+        if (el.GetCurrentPattern(UIA_PatternIds.UIA_TextPatternId) is not IUIAutomationTextPattern pat) return null;
+        state.Checked.Add(el);
+        if (IsTrustedFramework(el.CurrentFrameworkId)) state.Settled = true;
+        if (IsChromeDocument(el)) state.ChromeDocs.Add(pat);
+        return ReadSelection(pat, ctx);
+    }
+
+    private static CapturedText? ReadSelection(IUIAutomationTextPattern pat, CaptureContext ctx)
+    {
         var ranges = pat.GetSelection();
-        if (ranges == null) return new(null, settled);
+        if (ranges == null) return null;
         int n = ranges.Length;
-        if (n == 0) return new(null, settled);
+        if (n == 0) return null;
         var sb = new StringBuilder();
         var list = new List<(IUIAutomationTextRange Range, string Text)>(n);
         for (int i = 0; i < n; i++)
@@ -184,30 +306,36 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
             list.Add((range, s));
             sb.Append(s);
         }
-        if (sb.Length == 0) return new(null, settled);
+        var text = CleanText(sb.ToString());
+        if (string.IsNullOrWhiteSpace(text)) return null;
         var bounds = BoundsOf(list);
         if (bounds == null) { Thread.Sleep(GeometryRetryMs); bounds = BoundsOf(list); }
-        return CaptureAttempt.Got(new CapturedText(sb.ToString(), TextBounds.Plausible(bounds, ctx)));
+        return new CapturedText(text, TextBounds.Plausible(bounds, ctx));
     }
 
-    /// <summary>The TextPattern of <paramref name="el"/> or of its nearest ancestor that has one (which <paramref name="el"/> then becomes).</summary>
-    private IUIAutomationTextPattern? TextPatternOf(ref IUIAutomationElement? el)
+    private bool AlreadyChecked(IUIAutomationElement el, ProbeState state)
     {
-        var walker = Uia.ControlViewWalker;
-        for (int i = 0; el != null && i <= MaxAncestors; i++)
-        {
-            if (el.GetCurrentPattern(UIA_PatternIds.UIA_TextPatternId) is IUIAutomationTextPattern pat) return pat;
-            el = walker.GetParentElement(el);
-        }
-        return null;
+        foreach (var prev in state.Checked)
+            if (SameElement(prev, el)) return true;
+        return false;
     }
 
-    private static bool IsTrusted(IUIAutomationElement el)
+    private bool SameElement(IUIAutomationElement a, IUIAutomationElement b)
     {
-        string fw = el.CurrentFrameworkId ?? "";
-        return TrustedFrameworks.Contains(fw)
-            || (string.Equals(fw, "Chrome", StringComparison.OrdinalIgnoreCase) && el.CurrentControlType == UIA_ControlTypeIds.UIA_DocumentControlTypeId);
+        try { return Uia.CompareElements(a, b) != 0; }
+        catch { return false; }
     }
+
+    /// <summary>Strip UIA embedded-object placeholders (U+FFFC) so placeholder-only ranges never pass as selected text.</summary>
+    internal static string CleanText(string? s) =>
+        string.IsNullOrEmpty(s) ? "" : s.IndexOf(ObjectReplacement) < 0 ? s : s.Replace(ObjectReplacement.ToString(), "");
+
+    internal static bool IsTrustedFramework(string? frameworkId) =>
+        !string.IsNullOrEmpty(frameworkId) && TrustedFrameworks.Contains(frameworkId);
+
+    private static bool IsChromeDocument(IUIAutomationElement el) =>
+        string.Equals(el.CurrentFrameworkId, "Chrome", StringComparison.OrdinalIgnoreCase)
+        && el.CurrentControlType == UIA_ControlTypeIds.UIA_DocumentControlTypeId;
 
     private static RECT? BoundsOf(List<(IUIAutomationTextRange Range, string Text)> ranges)
     {
