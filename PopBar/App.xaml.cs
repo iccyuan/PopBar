@@ -114,6 +114,7 @@ public partial class App : Application
 
         _engine = new SelectionEngine(_store, _popup, Dispatcher, _plugins, _panels);
         _engine.Start();
+        RegisterTriggerHotkey(_store.Current);
 
         CreateTray();
 
@@ -331,6 +332,17 @@ public partial class App : Application
         return System.Drawing.SystemIcons.Application;
     }
 
+    private const string TriggerHotkeyId = "popbar:trigger";
+
+    private void RegisterTriggerHotkey(AppConfig cfg)
+    {
+        if (_hotkeys == null) return;
+        _hotkeys.Unregister(TriggerHotkeyId);
+        if (!string.IsNullOrWhiteSpace(cfg.TriggerHotkey)
+            && !_hotkeys.Register(TriggerHotkeyId, cfg.TriggerHotkey, () => _engine?.TriggerByHotkey()))
+            Log.Warn($"trigger hotkey '{cfg.TriggerHotkey}' unavailable");
+    }
+
     private void OnConfigChanged(AppConfig cfg)
     {
         Dispatcher.InvokeAsync(() =>
@@ -341,6 +353,7 @@ public partial class App : Application
             ThemeManager.BlurOpacity = cfg.BlurOpacity;
             ThemeManager.Apply(cfg.Theme);
             _plugins?.ApplyEnabled(cfg);
+            RegisterTriggerHotkey(cfg);
         });
     }
 

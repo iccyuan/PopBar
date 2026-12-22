@@ -83,6 +83,102 @@ public class CaptureChainTests
         Assert.Equal((100, 120, 300, 200), (seen?.StartX, seen?.StartY, seen?.X, seen?.Y));
     }
 
+    [Theory]
+    [InlineData("WindowsTerminal.exe", true)]
+    [InlineData("Tabby.exe", true)]
+    [InlineData("Xshell.exe", true)]
+    [InlineData("MobaXterm.exe", true)]
+    [InlineData("WindTerm.exe", true)]
+    [InlineData("FinalShell.exe", true)]
+    [InlineData("ConEmu64.exe", true)]
+    [InlineData("wezterm-gui.exe", true)]
+    [InlineData("mstsc.exe", false)]   // remote desktop, not a local terminal
+    [InlineData("Code.exe", false)]    // IDE host; terminal is detected per-focus via UIA
+    [InlineData("notepad.exe", false)]
+    public void Standalone_terminals_are_classified_separately_from_remote_and_regular_apps(string proc, bool expected) =>
+        Assert.Equal(expected, ClipboardCaptureStrategy.IsTerminalWindow(IntPtr.Zero, proc));
+
+    [Fact]
+    public void Clipboard_strategy_blocks_automatic_capture_in_terminals_and_unknown_processes_but_allows_explicit_hotkey_in_terminals()
+    {
+        var strat = new ClipboardCaptureStrategy();
+        var dummyHwnd = new IntPtr(1);
+
+        // Standalone terminal: blocked automatically, allowed on explicit hotkey (safe Ctrl+Insert / Ctrl+Shift+C).
+        var autoTerm = new CaptureContext(0, 0, dummyHwnd, "WindowsTerminal.exe", AllowClipboard: true, Array.Empty<string>());
+        var hotkeyTerm = autoTerm with { ExplicitHotkey = true };
+        Assert.False(strat.CanRun(autoTerm));
+        Assert.True(strat.CanRun(hotkeyTerm));
+
+        // Embedded IDE terminal: blocked automatically, allowed on explicit hotkey.
+        var autoEmbedded = new CaptureContext(0, 0, dummyHwnd, "Code.exe", AllowClipboard: true, Array.Empty<string>()) { IsEmbeddedTerminal = true };
+        var hotkeyEmbedded = autoEmbedded with { ExplicitHotkey = true };
+        Assert.False(strat.CanRun(autoEmbedded));
+        Assert.True(strat.CanRun(hotkeyEmbedded));
+
+        // Remote desktop / user-excluded app: blocked in both automatic and explicit hotkey modes.
+        var rdp = new CaptureContext(0, 0, dummyHwnd, "mstsc.exe", AllowClipboard: true, Array.Empty<string>()) { ExplicitHotkey = true };
+        var userNoClip = new CaptureContext(0, 0, dummyHwnd, "custom.exe", AllowClipboard: true, ["custom.exe"]) { ExplicitHotkey = true };
+        Assert.False(strat.CanRun(rdp));
+        Assert.False(strat.CanRun(userNoClip));
+
+        // Unreadable process name (e.g. elevated / protected window): conservatively blocked.
+        var unknown = new CaptureContext(0, 0, dummyHwnd, "", AllowClipboard: true, Array.Empty<string>());
+        Assert.False(strat.CanRun(unknown));
+
+        // Regular app (e.g. VS Code code editor, not in terminal): allowed.
+        var editor = new CaptureContext(0, 0, dummyHwnd, "Code.exe", AllowClipboard: true, Array.Empty<string>());
+        Assert.True(strat.CanRun(editor));
+    }
+
+    [Theory]
+    [InlineData("Code.exe", "xterm-helper-textarea", "", "Terminal 1, pwsh", 50004, true, true)]
+    [InlineData("Cursor.exe", "xterm-screen", "", "", 50033, false, true)]
+    [InlineData("Code.exe", "", "workbench.panel.terminal", "", 50033, false, true)]
+    [InlineData("Code.exe", "", "", "终端 1，PowerShell", 50004, true, true)]
+    [InlineData("idea64.exe", "", "TerminalToolWindow", "Terminal", 50033, false, true)]
+    [InlineData("Code.exe", "inputarea monaco-mouse-cursor-text", "", "terminal.ts, editor", 50004, true, false)]
+    [InlineData("msedge.exe", "xterm-helper-textarea", "", "Terminal input", 50004, true, true)]
+    [InlineData("msedge.exe", "", "", "Terminal - Wikipedia", 50030, true, null)]
+    public void Embedded_terminal_classifier_detects_ide_terminals_without_matching_code_editors(
+        string proc, string cls, string autoId, string name, int controlType, bool isFocused, bool? expected) =>
+        Assert.Equal(expected, ClipboardCaptureStrategy.ClassifyEmbeddedTerminalElement(proc, cls, autoId, name, controlType, isFocused));
+
+    [Fact]
+    public void Automatic_capture_stays_silent_when_uia_detects_an_embedded_terminal()
+    {
+        var clipboard = new Fake(CaptureMethod.Clipboard, () => CaptureAttempt.Got(new CapturedText("should not run")));
+        var uia = new CaptureSpy(ctx => { ctx.IsEmbeddedTerminal = true; return CaptureAttempt.Got(new CapturedText("terminal text")); });
+
+        var autoCtx = new CaptureContext(0, 0, new IntPtr(1), "Code.exe", AllowClipboard: true, Array.Empty<string>());
+        var autoResult = new TextCapture([uia, clipboard]).CaptureWithContext(autoCtx);
+        Assert.Null(autoResult.Text);
+        Assert.True(autoResult.IsTerminal);
+        Assert.Equal(0, clipboard.Calls);
+
+        // On explicit hotkey, the embedded terminal capture proceeds normally.
+        var hotkeyCtx = autoCtx with { ExplicitHotkey = true, IsEmbeddedTerminal = false };
+        var hotkeyResult = new TextCapture([uia, clipboard]).CaptureWithContext(hotkeyCtx);
+        Assert.Equal("terminal text", hotkeyResult.Text?.Text);
+        Assert.True(hotkeyResult.IsTerminal);
+    }
+
+    [Fact]
+    public void Cancelled_capture_stops_before_running_later_strategies()
+    {
+        bool cancelled = false;
+        var second = new Fake(CaptureMethod.Clipboard, () => CaptureAttempt.Got(new CapturedText("late")));
+        var first = new CaptureSpy(_ => { cancelled = true; return CaptureAttempt.Unsupported; });
+
+        var ctx = new CaptureContext(0, 0, new IntPtr(1), "app.exe", AllowClipboard: true, Array.Empty<string>())
+        {
+            IsCancelled = () => cancelled,
+        };
+        var result = new TextCapture([first, second]).CaptureWithContext(ctx);
+        Assert.Null(result.Text);
+        Assert.Equal(0, second.Calls);
+    }
+
     private sealed class CaptureSpy(Func<CaptureContext, CaptureAttempt> run) : ITextCaptureStrategy
     {
         public CaptureMethod Method => CaptureMethod.Uia;

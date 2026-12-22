@@ -3,24 +3,44 @@ using static PopBar.Native.NativeMethods;
 
 namespace PopBar.Core;
 
-/// <summary>Synthesizes Ctrl+C / Ctrl+V and implements the "borrow the clipboard" dance.</summary>
+/// <summary>Synthesizes Ctrl+C / Ctrl+Insert / Ctrl+Shift+C / Ctrl+V and implements the "borrow the clipboard" dance.</summary>
 internal static class InputSender
 {
     /// <summary>dwExtraInfo marker on every key we inject, so our own hooks can ignore them.</summary>
     public static readonly UIntPtr Tag = new(Sdk.HostInput.InjectedTag); // the convention plugins follow too
 
-    private static INPUT Key(ushort vk, bool up) => new()
+    private static INPUT Key(ushort vk, bool up, bool extended = false)
     {
-        type = INPUT_KEYBOARD,
-        u = new INPUTUNION { ki = new KEYBDINPUT { wVk = vk, dwFlags = up ? KEYEVENTF_KEYUP : 0, dwExtraInfo = Tag } },
-    };
-
-    public static void SendCtrlCombo(ushort vk)
-    {
-        var inputs = new[]
+        uint flags = (up ? KEYEVENTF_KEYUP : 0) | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
+        return new INPUT
         {
-            Key(VK_CONTROL, false), Key(vk, false), Key(vk, true), Key(VK_CONTROL, true),
+            type = INPUT_KEYBOARD,
+            u = new INPUTUNION
+            {
+                ki = new KEYBDINPUT
+                {
+                    wVk = vk,
+                    wScan = (ushort)MapVirtualKey(vk, MAPVK_VK_TO_VSC),
+                    dwFlags = flags,
+                    dwExtraInfo = Tag,
+                },
+            },
         };
+    }
+
+    public static void SendCtrlCombo(ushort vk, bool extended = false) =>
+        SendKeyChord(ctrl: true, shift: false, vk, extended);
+
+    public static void SendKeyChord(bool ctrl, bool shift, ushort vk, bool extended = false)
+    {
+        var list = new List<INPUT>(6);
+        if (ctrl) list.Add(Key(VK_CONTROL, false));
+        if (shift) list.Add(Key(VK_SHIFT, false));
+        list.Add(Key(vk, false, extended));
+        list.Add(Key(vk, true, extended));
+        if (shift) list.Add(Key(VK_SHIFT, true));
+        if (ctrl) list.Add(Key(VK_CONTROL, true));
+        var inputs = list.ToArray();
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
@@ -37,47 +57,102 @@ internal static class InputSender
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
-    /// <summary>Wait for Shift/Alt/Win to be physically released so Ctrl+C is not turned into Ctrl+Shift+C.</summary>
-    public static bool WaitModifiersReleased(int timeoutMs)
+    private static bool IsCtrlDown() => IsKeyDown(VK_CONTROL) || IsKeyDown(VK_LCONTROL) || IsKeyDown(VK_RCONTROL);
+
+    /// <summary>Wait for modifiers (and an optional hotkey trigger key) to be physically released before injecting chords.</summary>
+    public static bool WaitModifiersReleased(int timeoutMs, bool includeCtrl = true, int extraVk = 0, Func<bool>? isCancelled = null)
     {
         var deadline = Environment.TickCount64 + timeoutMs;
-        while (IsKeyDown(VK_SHIFT) || IsKeyDown(VK_MENU) || IsKeyDown(VK_LWIN) || IsKeyDown(VK_RWIN))
+        while (IsKeyDown(VK_SHIFT) || IsKeyDown(VK_MENU) || IsKeyDown(VK_LWIN) || IsKeyDown(VK_RWIN)
+            || (includeCtrl && IsCtrlDown())
+            || (extraVk != 0 && IsKeyDown(extraVk)))
         {
-            if (Environment.TickCount64 > deadline) return false;
+            if (isCancelled?.Invoke() == true || Environment.TickCount64 > deadline) return false;
             Thread.Sleep(10);
         }
-        return true;
+        return isCancelled?.Invoke() != true;
     }
 
     /// <summary>
     /// Copy the current selection of the foreground app via Ctrl+C without disturbing the user's clipboard.
-    /// Returns null when nothing was copied (sequence number unchanged) or no text format was produced.
+    /// Returns null when nothing was copied (sequence number unchanged), cancelled, or no text format was produced.
     /// </summary>
-    public static string? CopySelection(int waitMs = 350)
+    public static string? CopySelection(int waitMs = 350, bool waitForCtrl = false, int extraReleaseVk = 0, Func<bool>? isCancelled = null)
+    {
+        // In automatic capture, if the user is already holding Ctrl (e.g. about to press Ctrl+C / Ctrl+Shift+C),
+        // bail out immediately so injecting Ctrl-up never breaks their own shortcut.
+        if (!waitForCtrl && IsCtrlDown()) return null;
+        lock (ClipboardBackup.Gate)
+        {
+            if (!WaitModifiersReleased(waitForCtrl ? 1200 : 600, includeCtrl: true, extraVk: extraReleaseVk, isCancelled: isCancelled))
+                return null;
+            return CopyWithChords([(true, false, VK_C, false, waitMs)], isCancelled);
+        }
+    }
+
+    /// <summary>
+    /// Copy the current selection of a terminal without ever sending bare Ctrl+C (which would send SIGINT):
+    /// tries Ctrl+Insert first (IBM CUA, widely supported by conhost / Windows Terminal / PuTTY / mintty / Xshell /
+    /// MobaXterm / ConEmu), then falls back to Ctrl+Shift+C (VS Code xterm.js / Alacritty / WezTerm / Tabby / Kitty).
+    /// </summary>
+    public static string? CopyTerminalSelection(int extraReleaseVk = 0, Func<bool>? isCancelled = null)
     {
         lock (ClipboardBackup.Gate)
         {
-            if (!WaitModifiersReleased(600)) return null;
-            var snap = ClipboardBackup.Snapshot();
+            if (!WaitModifiersReleased(1200, includeCtrl: true, extraVk: extraReleaseVk, isCancelled: isCancelled))
+                return null;
+            return CopyWithChords(
+            [
+                (true, false, VK_INSERT, true, 180),
+                (true, true, VK_C, false, 220),
+            ], isCancelled);
+        }
+    }
+
+    private static string? CopyWithChords(
+        (bool Ctrl, bool Shift, ushort Vk, bool Extended, int WaitMs)[] chords,
+        Func<bool>? isCancelled)
+    {
+        // Never inject a copy chord unless the user's current clipboard was safely backed up first.
+        var snap = ClipboardBackup.Snapshot();
+        if (snap == null) return null;
+        if (isCancelled?.Invoke() == true) return null;
+
+        bool changed = false;
+        uint copiedSeq = 0;
+        foreach (var (ctrl, shift, vk, extended, waitMs) in chords)
+        {
+            if (isCancelled?.Invoke() == true) return null;
             uint seq0 = GetClipboardSequenceNumber();
-            SendCtrlCombo(VK_C);
+            SendKeyChord(ctrl, shift, vk, extended);
 
             var deadline = Environment.TickCount64 + waitMs;
-            bool changed = false;
             while (Environment.TickCount64 < deadline)
             {
+                if (isCancelled?.Invoke() == true) break;
                 Thread.Sleep(5);
-                if (GetClipboardSequenceNumber() != seq0) { changed = true; break; }
+                uint nowSeq = GetClipboardSequenceNumber();
+                if (nowSeq != seq0) { changed = true; copiedSeq = nowSeq; break; }
             }
-            if (!changed) return null;
-
-            // Some apps write the clipboard in two steps; give them a moment.
-            Thread.Sleep(15);
-            string? text = null;
-            try { text = ClipboardBackup.GetText(); }
-            finally { ClipboardBackup.Restore(snap); }
-            return text;
+            if (changed || isCancelled?.Invoke() == true) break;
         }
+        if (!changed) return null;
+
+        // Some apps write the clipboard in two steps (EmptyClipboard then SetClipboardData); give them a moment.
+        Thread.Sleep(20);
+        copiedSeq = GetClipboardSequenceNumber();
+        string? text = null;
+        try
+        {
+            if (isCancelled?.Invoke() != true) text = ClipboardBackup.GetText();
+        }
+        finally
+        {
+            // Only restore if the user did not take over (manual copy / click) and nothing newer landed on the clipboard.
+            if (isCancelled?.Invoke() != true && GetClipboardSequenceNumber() == copiedSeq)
+                ClipboardBackup.Restore(snap);
+        }
+        return text;
     }
 
     /// <summary>How long a paste may take before the user's clipboard is put back regardless.</summary>

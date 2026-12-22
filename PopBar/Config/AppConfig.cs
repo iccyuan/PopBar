@@ -29,6 +29,8 @@ public sealed class AppConfig
     public string ShowMode { get; set; } = "key";
     /// <summary>alt | shift | ctrl | win (or a key name) — the key whose tap reveals the bar in "key" mode.</summary>
     public string ShowKey { get; set; } = "alt";
+    /// <summary>Global shortcut (e.g. "Ctrl+Alt+P") that captures the current selection immediately in any app, including terminals and embedded IDE terminals. Empty = disabled.</summary>
+    public string TriggerHotkey { get; set; } = "Ctrl+Alt+P";
 
     public bool TriggerOnDrag { get; set; } = true;
     public bool TriggerOnDoubleClick { get; set; } = true;

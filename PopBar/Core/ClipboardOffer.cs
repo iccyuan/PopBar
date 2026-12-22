@@ -23,10 +23,6 @@ internal static class ClipboardOffer
     private static ManualResetEventSlim? _read;
     private static bool _pasteSent;
 
-    private static readonly uint ExcludeFormat = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
-    private static readonly uint HistoryFormat = RegisterClipboardFormat("CanIncludeInClipboardHistory");
-    private static readonly uint CloudFormat = RegisterClipboardFormat("CanUploadToCloudClipboard");
-
     /// <summary>Offer <paramref name="text"/> (rendered on demand) for a paste into <paramref name="target"/>; false when it could not be placed.</summary>
     public static bool Offer(string text, IntPtr target, out ManualResetEventSlim read)
     {
@@ -41,9 +37,7 @@ internal static class ClipboardOffer
             SetClipboardData(CF_UNICODETEXT, IntPtr.Zero);
             // Borrowed text is not the user's copy: keep it out of Win+V history, cloud sync and clipboard monitors
             // (those would otherwise also be the first to read it).
-            Mark(ExcludeFormat, []);
-            Mark(HistoryFormat, BitConverter.GetBytes(0));
-            Mark(CloudFormat, BitConverter.GetBytes(0));
+            ClipboardBackup.MarkExcluded();
             return true;
         }
         catch (Exception ex) { Log.Error("clipboard offer failed", ex); Withdraw(); return false; }
@@ -60,13 +54,6 @@ internal static class ClipboardOffer
     public static void Withdraw()
     {
         lock (Sync) { _text = null; _read = null; }
-    }
-
-    private static void Mark(uint format, byte[] data)
-    {
-        if (format == 0) return;
-        IntPtr h = ClipboardBackup.AllocBytes(data);
-        if (h != IntPtr.Zero && SetClipboardData(format, h) == IntPtr.Zero) GlobalFree(h);
     }
 
     private static HwndSource? Owner()

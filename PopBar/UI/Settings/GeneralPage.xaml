@@ -68,6 +68,18 @@
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
+                        <TextBlock Text="快捷呼出（含终端）" VerticalAlignment="Center"/>
+                        <ui:InfoTip Text="在终端、IDE 内置终端或任意程序里选中文字后，按下此组合键直接取词并弹出操作条。终端里使用 Ctrl+Insert / Ctrl+Shift+C 安全取词，不会发送 Ctrl+C 中断命令，也不影响平时复制。"/>
+                    </StackPanel>
+                    <ui:KeyCaptureBox x:Name="TriggerHotkeyBox" Grid.Column="1" Mode="Chord" VerticalAlignment="Center"/>
+                </Grid>
+                <Rectangle Style="{StaticResource RowSep}"/>
+                <Grid Style="{StaticResource Row}">
                     <TextBlock Text="鼠标拖动选择文本" VerticalAlignment="Center"/>
                     <CheckBox x:Name="DragSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                 </Grid>

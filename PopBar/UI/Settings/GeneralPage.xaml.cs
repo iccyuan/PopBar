@@ -16,6 +16,7 @@ internal partial class GeneralPage : SettingsPage
     private sealed record FallbackOption(string Key, string Value, string Tip);
 
     private string _showKey = "alt";
+    private string _triggerHotkey = "Ctrl+Alt+P";
     /// <summary>Draft of <see cref="AppConfig.TrayMenuItems"/>; null = never customised.</summary>
     private List<string>? _trayMenu;
     private DispatcherTimer? _appearanceTimer;
@@ -56,6 +57,12 @@ internal partial class GeneralPage : SettingsPage
             ShowKeyBox.Gesture = _showKey;
             RaiseEdited();
         };
+        TriggerHotkeyBox.GestureChanged += g =>
+        {
+            _triggerHotkey = g ?? "";
+            TriggerHotkeyBox.Gesture = _triggerHotkey;
+            RaiseEdited();
+        };
     }
 
     protected override void OnAttach()
@@ -77,6 +84,8 @@ internal partial class GeneralPage : SettingsPage
         _showKey = string.IsNullOrWhiteSpace(c.ShowKey) ? "alt" : c.ShowKey;
         ShowKeyBox.Gesture = _showKey;
         ShowKeyBox.IsEnabled = c.ShowMode == "key";
+        _triggerHotkey = c.TriggerHotkey ?? "";
+        TriggerHotkeyBox.Gesture = _triggerHotkey;
         DragSw.IsChecked = c.TriggerOnDrag;
         DblSw.IsChecked = c.TriggerOnDoubleClick;
         ShiftSw.IsChecked = c.TriggerOnShiftClick;
@@ -104,6 +113,7 @@ internal partial class GeneralPage : SettingsPage
         c.TrayClick = TrayClickCombo.SelectedValue as string ?? "settings";
         c.ShowMode = ShowModeCombo.SelectedValue as string ?? "key";
         c.ShowKey = _showKey;
+        c.TriggerHotkey = _triggerHotkey;
         c.TriggerOnDrag = DragSw.IsChecked == true;
         c.TriggerOnDoubleClick = DblSw.IsChecked == true;
         c.TriggerOnShiftClick = ShiftSw.IsChecked == true;

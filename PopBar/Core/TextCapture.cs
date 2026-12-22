@@ -14,10 +14,21 @@ internal sealed record CaptureContext(int X, int Y, IntPtr ForegroundWindow, str
     /// <summary>Where a drag selection started (mouse-down), when known; null for double / shift clicks.</summary>
     public int? StartX { get; init; }
     public int? StartY { get; init; }
+    /// <summary>True when triggered explicitly by the global capture hotkey (allows safe terminal copy chords).</summary>
+    public bool ExplicitHotkey { get; init; }
+    /// <summary>Non-modifier VK of the trigger hotkey to wait for release before injecting copy chords.</summary>
+    public int HotkeyReleaseVk { get; init; }
+    /// <summary>Returns true once the capture is superseded (e.g. user clicked or typed).</summary>
+    public Func<bool>? IsCancelled { get; init; }
+    /// <summary>Set by UIA probing when focus is inside an embedded terminal (e.g. VS Code / Cursor xterm.js).</summary>
+    public bool IsEmbeddedTerminal { get; set; }
 }
 
 /// <summary>A read selection; <paramref name="Bounds"/> is the selected text's on-screen rectangle (physical pixels) when known.</summary>
 internal sealed record CapturedText(string Text, RECT? Bounds = null);
+
+/// <summary>Full outcome of running the capture chain, including whether an empty result settled or targeted a terminal.</summary>
+internal readonly record struct CaptureResult(CapturedText? Text, CaptureMethod Method, bool Settled, bool IsTerminal);
 
 /// <summary>
 /// What a strategy found. <see cref="Settled"/>: it can read the focused control and its answer is final, so an empty
@@ -61,24 +72,57 @@ internal sealed class TextCapture
 
     public CapturedText? Capture(int x, int y, bool allowClipboard, IReadOnlyCollection<string> noClipboardApps, out CaptureMethod method, (int X, int Y)? start = null)
     {
-        method = CaptureMethod.None;
+        var r = CaptureDetailed(x, y, allowClipboard, noClipboardApps, start);
+        method = r.Method;
+        return r.Text;
+    }
+
+    public CaptureResult CaptureDetailed(
+        int x, int y,
+        bool allowClipboard,
+        IReadOnlyCollection<string> noClipboardApps,
+        (int X, int Y)? start = null,
+        bool explicitHotkey = false,
+        int hotkeyReleaseVk = 0,
+        Func<bool>? isCancelled = null)
+    {
         IntPtr fg = GetForegroundWindow();
-        var ctx = new CaptureContext(x, y, fg, fg == IntPtr.Zero ? "" : GetWindowProcessName(fg), allowClipboard, noClipboardApps)
+        string proc = fg == IntPtr.Zero ? "" : GetWindowProcessName(fg);
+        var ctx = new CaptureContext(x, y, fg, proc, allowClipboard, noClipboardApps)
         {
             FocusWindow = GetFocusedControl(fg),
             StartX = start?.X,
             StartY = start?.Y,
+            ExplicitHotkey = explicitHotkey,
+            HotkeyReleaseVk = hotkeyReleaseVk,
+            IsCancelled = isCancelled,
         };
+        return CaptureWithContext(ctx);
+    }
+
+    internal CaptureResult CaptureWithContext(CaptureContext ctx)
+    {
+        bool isTerminal = ClipboardCaptureStrategy.IsTerminalWindow(ctx.ForegroundWindow, ctx.ForegroundProcess);
         foreach (var s in _strategies)
         {
+            if (ctx.IsCancelled?.Invoke() == true) return new(null, CaptureMethod.None, false, isTerminal || ctx.IsEmbeddedTerminal);
             if (!s.CanRun(ctx)) continue;
             CaptureAttempt got = default;
             try { got = s.Capture(ctx); }
             catch (Exception ex) { Log.Warn($"{s.Method} capture failed: {ex.Message}"); }
-            if (!string.IsNullOrWhiteSpace(got.Text?.Text)) { method = s.Method; return got.Text; }
-            if (got.Settled) { method = s.Method; return null; }
+
+            if (ctx.IsEmbeddedTerminal) isTerminal = true;
+            // On automatic mouse selection inside an embedded terminal (e.g. VS Code xterm.js), stay completely silent
+            // so we never interfere with terminal copy shortcuts, copy-on-select or right-click copy.
+            if (ctx.IsEmbeddedTerminal && !ctx.ExplicitHotkey)
+                return new(null, CaptureMethod.None, Settled: true, IsTerminal: true);
+
+            if (!string.IsNullOrWhiteSpace(got.Text?.Text))
+                return new(got.Text, s.Method, Settled: true, IsTerminal: isTerminal);
+            if (got.Settled)
+                return new(null, s.Method, Settled: true, IsTerminal: isTerminal);
         }
-        return null;
+        return new(null, CaptureMethod.None, Settled: false, IsTerminal: isTerminal);
     }
 }
 
@@ -176,11 +220,11 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
         int failures = 0;
         Exception? lastError = null;
 
-        CapturedText? Probe(Func<IUIAutomationElement?> get)
+        CapturedText? Probe(Func<IUIAutomationElement?> get, bool inspectEmbeddedTerminal)
         {
             try
             {
-                return SelectionOf(get(), ctx, state);
+                return SelectionOf(get(), ctx, state, inspectEmbeddedTerminal);
             }
             catch (Exception ex)
             {
@@ -193,27 +237,28 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
         // Guard each probe individually: Chromium frequently throws transient COM errors (e.g. 0x80040201) on
         // GetFocusedElement during DOM / popup transitions while ElementFromPoint still succeeds.
         int totalProbes = 0;
-        var probes = new List<Func<IUIAutomationElement?>>(4)
+        var probes = new List<(Func<IUIAutomationElement?> Get, bool CheckTerminal)>(4)
         {
-            () => Uia.GetFocusedElement(),
-            () => Uia.ElementFromPoint(new tagPOINT { x = ctx.X, y = ctx.Y }),
+            (() => Uia.GetFocusedElement(), true),
+            (() => Uia.ElementFromPoint(new tagPOINT { x = ctx.X, y = ctx.Y }), false),
         };
         if (ctx.StartX is { } sx && ctx.StartY is { } sy)
         {
-            probes.Add(() => Uia.ElementFromPoint(new tagPOINT { x = sx, y = sy }));
+            probes.Add((() => Uia.ElementFromPoint(new tagPOINT { x = sx, y = sy }), false));
             int mx = sx + (ctx.X - sx) / 2, my = sy + (ctx.Y - sy) / 2;
             if ((mx != sx || my != sy) && (mx != ctx.X || my != ctx.Y))
-                probes.Add(() => Uia.ElementFromPoint(new tagPOINT { x = mx, y = my }));
+                probes.Add((() => Uia.ElementFromPoint(new tagPOINT { x = mx, y = my }), false));
         }
 
-        foreach (var p in probes)
+        foreach (var (get, checkTerminal) in probes)
         {
             totalProbes++;
-            if (Probe(p) is { } got) return CaptureAttempt.Got(got);
+            if (Probe(get, checkTerminal) is { } got) return CaptureAttempt.Got(got);
             if (state.Password) return CaptureAttempt.NoSelection;
+            if (ctx.IsEmbeddedTerminal && !ctx.ExplicitHotkey) return CaptureAttempt.NoSelection;
         }
 
-        if (state.ChromeDocs.Count > 0)
+        if (state.ChromeDocs.Count > 0 && !ctx.IsEmbeddedTerminal)
         {
             Thread.Sleep(LazyAccessibilityRetryMs);
             foreach (var pat in state.ChromeDocs)
@@ -232,17 +277,31 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
             throw lastError;
         }
 
+        // On an explicit hotkey inside a terminal (standalone or embedded), never settle on empty so the chain
+        // can still fall through to safe terminal copy (Ctrl+Insert / Ctrl+Shift+C).
+        if (ctx.ExplicitHotkey && (ctx.IsEmbeddedTerminal || ClipboardCaptureStrategy.IsTerminalWindow(ctx.ForegroundWindow, ctx.ForegroundProcess)))
+            return CaptureAttempt.Unsupported;
+
         return state.Settled ? CaptureAttempt.NoSelection : CaptureAttempt.Unsupported;
     }
 
-    private CapturedText? SelectionOf(IUIAutomationElement? cur, CaptureContext ctx, ProbeState state)
+    private CapturedText? SelectionOf(IUIAutomationElement? cur, CaptureContext ctx, ProbeState state, bool inspectEmbeddedTerminal)
     {
         if (cur == null) return null;
         var walker = Uia.ControlViewWalker;
+        bool checkTerminal = inspectEmbeddedTerminal
+            && !ctx.IsEmbeddedTerminal
+            && ClipboardCaptureStrategy.MayHostEmbeddedTerminal(ctx.ForegroundWindow, ctx.ForegroundProcess);
         for (int i = 0; cur != null && i <= MaxAncestors; i++)
         {
             if (cur.CurrentIsPassword != 0) { state.Password = true; return null; }
             int ct = cur.CurrentControlType;
+            if (checkTerminal && i <= 16)
+            {
+                var verdict = CheckEmbeddedTerminal(cur, ctx.ForegroundProcess, ct, isFocused: i == 0);
+                if (verdict == true) { ctx.IsEmbeddedTerminal = true; checkTerminal = false; }
+                else if (verdict == false) checkTerminal = false; // explicitly a code editor (e.g. Monaco), stop checking
+            }
             bool ownContainer = ct is UIA_ControlTypeIds.UIA_DocumentControlTypeId or UIA_ControlTypeIds.UIA_EditControlTypeId;
 
             if (ownContainer)
@@ -278,6 +337,15 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
             cur = walker.GetParentElement(nextFrom);
         }
         return null;
+    }
+
+    private static bool? CheckEmbeddedTerminal(IUIAutomationElement el, string proc, int controlType, bool isFocused)
+    {
+        string? cls = null, autoId = null, name = null;
+        try { cls = el.CurrentClassName; } catch { }
+        try { autoId = el.CurrentAutomationId; } catch { }
+        try { name = el.CurrentName; } catch { }
+        return ClipboardCaptureStrategy.ClassifyEmbeddedTerminalElement(proc, cls, autoId, name, controlType, isFocused);
     }
 
     private CapturedText? TryContainer(IUIAutomationElement el, CaptureContext ctx, ProbeState state)
@@ -403,7 +471,11 @@ internal static class CaretProbe
     }
 }
 
-/// <summary>Ctrl+C with full clipboard backup/restore. Never used for terminals (Ctrl+C would interrupt).</summary>
+/// <summary>
+/// Clipboard fallback with full backup/restore. Automatic capture never sends Ctrl+C to terminals, embedded IDE
+/// terminals, remote desktops or VMs; explicit hotkey capture uses safe terminal chords (Ctrl+Insert / Ctrl+Shift+C)
+/// so it works inside terminals without ever sending SIGINT.
+/// </summary>
 internal sealed class ClipboardCaptureStrategy : ITextCaptureStrategy
 {
     private static readonly HashSet<string> TerminalClasses = new(StringComparer.Ordinal)
@@ -412,26 +484,142 @@ internal sealed class ClipboardCaptureStrategy : ITextCaptureStrategy
         "CASCADIA_HOSTING_WINDOW_CLASS", // Windows Terminal
         "mintty",
         "PuTTY",
+        "VirtualConsoleClass",           // ConEmu / Cmder
+        "TMobaXtermForm",
+        "XshellMainFrame",
+        "VanDyke_SecureCRT",
     };
 
-    /// <summary>Processes where Ctrl+C interrupts or is sent on to another machine, always skipped (the settings list adds to these).</summary>
-    public static readonly HashSet<string> BuiltinNoClipboardApps = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Standalone terminal emulators and SSH clients (never receive automatic Ctrl+C; hotkey mode uses Ctrl+Insert / Ctrl+Shift+C).</summary>
+    public static readonly HashSet<string> BuiltinTerminalApps = new(StringComparer.OrdinalIgnoreCase)
     {
-        "WindowsTerminal.exe", "conhost.exe", "OpenConsole.exe", "mintty.exe", "putty.exe",
-        "mstsc.exe", "vmware-vmx.exe", "VirtualBoxVM.exe", "alacritty.exe", "wezterm-gui.exe",
+        "WindowsTerminal.exe", "conhost.exe", "OpenConsole.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
+        "mintty.exe", "putty.exe", "puttyng.exe", "superputty.exe", "ttermpro.exe",
+        "alacritty.exe", "wezterm-gui.exe", "kitty.exe", "ghostty.exe", "rio.exe", "warp.exe",
+        "Tabby.exe", "Hyper.exe", "Termius.exe", "Terminus.exe", "Electerm.exe", "WindTerm.exe",
+        "Xshell.exe", "XshellCore.exe", "SecureCRT.exe", "MobaXterm.exe", "MobaXterm_Personal.exe",
+        "FinalShell.exe", "ConEmu.exe", "ConEmu64.exe", "ConEmuC.exe", "ConEmuC64.exe", "Cmder.exe",
+        "FluentTerminal.App.exe",
+    };
+
+    /// <summary>Remote desktops and VMs where synthesized copy chords are forwarded to another machine.</summary>
+    public static readonly HashSet<string> BuiltinRemoteApps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "mstsc.exe", "msrdc.exe", "vmware-vmx.exe", "VirtualBoxVM.exe", "vncviewer.exe",
+    };
+
+    /// <summary>Processes where automatic Ctrl+C is always skipped (the settings list adds to these).</summary>
+    public static readonly HashSet<string> BuiltinNoClipboardApps = new(
+        BuiltinTerminalApps.Concat(BuiltinRemoteApps), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>IDEs and editors that commonly embed a terminal pane alongside normal code editors.</summary>
+    private static readonly HashSet<string> IdeHosts = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Code.exe", "Code - Insiders.exe", "VSCodium.exe", "Cursor.exe", "Windsurf.exe", "Trae.exe", "Antigravity.exe",
+        "devenv.exe", "idea64.exe", "pycharm64.exe", "webstorm64.exe", "rider64.exe", "goland64.exe",
+        "clion64.exe", "phpstorm64.exe", "datagrip64.exe", "rubymine64.exe", "studio64.exe", "fleet.exe", "zed.exe",
     };
 
     public CaptureMethod Method => CaptureMethod.Clipboard;
 
-    public bool CanRun(CaptureContext ctx) => ctx.AllowClipboard && !IsTerminal(ctx.ForegroundWindow, ctx.ForegroundProcess, ctx.NoClipboardApps);
+    public bool CanRun(CaptureContext ctx)
+    {
+        if (!ctx.AllowClipboard) return false;
+        bool isTerminal = ctx.IsEmbeddedTerminal || IsTerminalWindow(ctx.ForegroundWindow, ctx.ForegroundProcess);
+        if (ctx.ExplicitHotkey)
+        {
+            if (isTerminal) return true; // safe terminal copy chords (Ctrl+Insert / Ctrl+Shift+C)
+            return !IsNoClipboardTarget(ctx.ForegroundWindow, ctx.ForegroundProcess, ctx.NoClipboardApps);
+        }
+        return !isTerminal && !IsNoClipboardTarget(ctx.ForegroundWindow, ctx.ForegroundProcess, ctx.NoClipboardApps);
+    }
 
-    public CaptureAttempt Capture(CaptureContext ctx) => CaptureAttempt.From(InputSender.CopySelection(), null, settled: false);
+    public CaptureAttempt Capture(CaptureContext ctx)
+    {
+        bool isTerminal = ctx.IsEmbeddedTerminal || IsTerminalWindow(ctx.ForegroundWindow, ctx.ForegroundProcess);
+        string? text = isTerminal
+            ? InputSender.CopyTerminalSelection(ctx.HotkeyReleaseVk, ctx.IsCancelled)
+            : InputSender.CopySelection(waitForCtrl: ctx.ExplicitHotkey, extraReleaseVk: ctx.HotkeyReleaseVk, isCancelled: ctx.IsCancelled);
+        return CaptureAttempt.From(text, null, settled: false);
+    }
 
+    /// <summary>True for standalone terminal / SSH windows (by class or process name).</summary>
+    public static bool IsTerminalWindow(IntPtr hwnd, string proc)
+    {
+        if (hwnd != IntPtr.Zero && TerminalClasses.Contains(GetWindowClass(hwnd))) return true;
+        return proc.Length > 0 && BuiltinTerminalApps.Contains(proc);
+    }
+
+    /// <summary>True when automatic Ctrl+C must be skipped (terminals, remote desktops, VMs, user list, or unreadable process).</summary>
     public static bool IsTerminal(IntPtr hwnd, string proc, IReadOnlyCollection<string> noClipboardApps)
     {
         if (hwnd == IntPtr.Zero) return false;
-        if (TerminalClasses.Contains(GetWindowClass(hwnd))) return true;
-        if (proc.Length == 0) return false;
-        return BuiltinNoClipboardApps.Contains(proc) || noClipboardApps.Any(p => string.Equals(p, proc, StringComparison.OrdinalIgnoreCase));
+        if (IsTerminalWindow(hwnd, proc)) return true;
+        return IsNoClipboardTarget(hwnd, proc, noClipboardApps);
+    }
+
+    private static bool IsNoClipboardTarget(IntPtr hwnd, string proc, IReadOnlyCollection<string> noClipboardApps)
+    {
+        if (hwnd == IntPtr.Zero) return false;
+        // Conservative fallback: when the process name cannot be read (e.g. elevated / protected window), do not inject Ctrl+C.
+        if (proc.Length == 0) return true;
+        return BuiltinRemoteApps.Contains(proc) || noClipboardApps.Any(p => string.Equals(p, proc, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>True for Chromium / Electron or IDE windows that can host an embedded terminal pane.</summary>
+    public static bool MayHostEmbeddedTerminal(IntPtr hwnd, string proc)
+    {
+        if (proc.Length > 0 && IdeHosts.Contains(proc)) return true;
+        return hwnd != IntPtr.Zero && GetWindowClass(hwnd).StartsWith("Chrome_", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Inspects one UIA element on the focused ancestor chain:
+    /// returns <c>true</c> for an embedded terminal, <c>false</c> for an explicit code editor (stop checking),
+    /// or <c>null</c> to keep walking ancestors.
+    /// </summary>
+    internal static bool? ClassifyEmbeddedTerminalElement(
+        string? proc, string? className, string? automationId, string? name, int controlType, bool isFocused)
+    {
+        string cls = className ?? "", id = automationId ?? "", n = name ?? "";
+
+        // Explicit code editors (Monaco in VS Code / Cursor / web IDEs): never treat as terminal even if a file is named terminal.ts.
+        if (isFocused && (cls.Contains("monaco", StringComparison.OrdinalIgnoreCase)
+            || cls.Contains("inputarea", StringComparison.OrdinalIgnoreCase)))
+            return false;
+
+        // Strong signals across any xterm.js or IDE terminal container.
+        if (cls.Contains("xterm", StringComparison.OrdinalIgnoreCase)
+            || id.Contains("workbench.panel.terminal", StringComparison.OrdinalIgnoreCase)
+            || id.Contains("terminal-instance", StringComparison.OrdinalIgnoreCase)
+            || id.Contains("terminal.integrated", StringComparison.OrdinalIgnoreCase)
+            || id.Contains("terminalview", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        bool isIde = !string.IsNullOrEmpty(proc) && IdeHosts.Contains(proc);
+        bool looksLikeEditor = n.Contains("editor", StringComparison.OrdinalIgnoreCase) || n.Contains("编辑器", StringComparison.Ordinal);
+
+        if (isFocused && controlType == UIA_ControlTypeIds.UIA_EditControlTypeId && !looksLikeEditor
+            && (n.Equals("Terminal input", StringComparison.OrdinalIgnoreCase)
+                || n.Equals("终端输入", StringComparison.Ordinal)
+                || (isIde && (n.StartsWith("Terminal", StringComparison.OrdinalIgnoreCase) || n.StartsWith("终端", StringComparison.Ordinal)))))
+            return true;
+
+        // Inside known IDE hosts, a terminal pane / group / custom host container on the focused chain confirms embedded terminal.
+        if (isIde && !looksLikeEditor)
+        {
+            if (id.Contains("terminal", StringComparison.OrdinalIgnoreCase)) return true;
+            bool isContainer = controlType is UIA_ControlTypeIds.UIA_PaneControlTypeId
+                or UIA_ControlTypeIds.UIA_GroupControlTypeId
+                or UIA_ControlTypeIds.UIA_CustomControlTypeId;
+            if (isContainer && (n.Equals("Terminal", StringComparison.OrdinalIgnoreCase)
+                || n.Equals("终端", StringComparison.Ordinal)
+                || n.StartsWith("Terminal ", StringComparison.OrdinalIgnoreCase)
+                || n.StartsWith("终端 ", StringComparison.Ordinal)
+                || n.Contains("Terminal (", StringComparison.OrdinalIgnoreCase)))
+                return true;
+        }
+
+        return null;
     }
 }

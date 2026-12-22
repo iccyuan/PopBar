@@ -34,6 +34,7 @@ internal sealed class SelectionEngine : IDisposable
     // --- hook-thread state ---
     private int _downX, _downY;
     private long _downTicks;
+    private uint _downClipSeq;
     private bool _downInPopup;
     private bool _downIBeam;
     /// <summary>
@@ -47,6 +48,16 @@ internal sealed class SelectionEngine : IDisposable
     /// <summary>The last left-button release started a capture (its bar may still be on its way to the screen).</summary>
     private bool _lastUpTriggered;
     private int _seq;                 // bumped on any event that invalidates a pending capture
+
+    /// <summary>Recent mouse selection metadata used by the global capture hotkey (placement + terminal copy-on-select fallback).</summary>
+    private sealed record RecentMouseSelection(IntPtr Window, int X, int Y, (int X, int Y)? Start, uint ClipSeqAtDown, long Ticks);
+    private RecentMouseSelection? _lastMouseSel;
+    private const int RecentMouseWindowMs = 6000;
+
+    /// <summary>Non-modifier VK of an in-flight global trigger hotkey; suppresses its auto-repeat from cancelling the capture.</summary>
+    private int _hotkeyActiveVk;
+    private long _hotkeyActiveTicks;
+    private const int HotkeyRepeatGuardMs = 1500;
 
     // --- popup state (written on UI thread, read on hook thread) ---
     private volatile bool _popupVisible;
@@ -111,6 +122,7 @@ internal sealed class SelectionEngine : IDisposable
                 if (_popupVisible && _popupRect.Contains(x, y)) { _downInPopup = true; return; }
                 _downInPopup = false;
                 Volatile.Write(ref _pending, null);
+                Volatile.Write(ref _pendingDeferred, null);
                 _multiDown = now - _downTicks <= GetDoubleClickTime() && Dist(_downX, _downY, x, y) <= DoubleClickSlopPx;
                 // Chain is judged by the release that triggered, not by visibility: a fast third click often lands
                 // before the bar from the double click is on screen, and must still count as the same gesture.
@@ -118,6 +130,7 @@ internal sealed class SelectionEngine : IDisposable
                 if (_popupVisible && !_chainDown) RequestHide();
                 NotifyOutsideClick(x, y);
                 _downX = x; _downY = y; _downTicks = now;
+                _downClipSeq = GetClipboardSequenceNumber();
                 _downIBeam = IsIBeamCursor();
                 Interlocked.Increment(ref _seq);
                 break;
@@ -126,6 +139,7 @@ internal sealed class SelectionEngine : IDisposable
             case WM_MBUTTONDOWN:
                 if (_popupVisible && !_popupRect.Contains(x, y)) RequestHide();
                 NotifyOutsideClick(x, y);
+                Volatile.Write(ref _pendingDeferred, null);
                 Interlocked.Increment(ref _seq);
                 break;
 
@@ -140,6 +154,10 @@ internal sealed class SelectionEngine : IDisposable
                 bool chain = _chainDown;
                 _chainDown = false;
                 _lastUpTriggered = false;
+                (int X, int Y)? start = drag ? (_downX, _downY) : null;
+                if ((drag || dbl || shift) && !_panels.ContainsPoint(x, y))
+                    Volatile.Write(ref _lastMouseSel, new RecentMouseSelection(GetForegroundWindow(), x, y, start, _downClipSeq, now));
+
                 bool trigger = cfg.Enabled && !_panels.SuppressCapture
                     && ((drag && cfg.TriggerOnDrag) || (dbl && cfg.TriggerOnDoubleClick) || (shift && cfg.TriggerOnShiftClick))
                     && !_panels.ContainsPoint(x, y); // selecting inside one of our own panels
@@ -151,7 +169,6 @@ internal sealed class SelectionEngine : IDisposable
 
                 _lastUpTriggered = true;
                 int seq = Volatile.Read(ref _seq);
-                (int X, int Y)? start = drag ? (_downX, _downY) : null;
                 bool ibeam = _downIBeam || IsIBeamCursor();
                 Enqueue(() => CaptureJob(seq, x, y, start, dbl, shift, ibeam, now, cfg, chain));
                 break;
@@ -168,7 +185,13 @@ internal sealed class SelectionEngine : IDisposable
     // Written by the capture thread, taken by the hook thread: one immutable record swapped atomically, so the hook can
     // never pair one selection's text with another's actions.
     private sealed record PendingShow(Selection Selection, List<ActionDefinition> Actions, long Ticks);
+    /// <summary>
+    /// When non-intrusive strategies could not read the selection in "key" mode, clipboard fallback is deferred until
+    /// the user actually taps the reveal key - avoiding unsolicited Ctrl+C and clipboard churn during normal copies.
+    /// </summary>
+    private sealed record PendingDeferred(int Seq, IntPtr SourceWindow, int X, int Y, (int X, int Y)? Start, AppConfig Config, long Ticks);
     private PendingShow? _pending;
+    private PendingDeferred? _pendingDeferred;
     private const int PendingWindowMs = 4000;
 
     /// <summary>Virtual key for a configured reveal key: "ctrl"/"alt"/"shift"/"win" or any WPF Key name (e.g. "F8", "CapsLock").</summary>
@@ -213,7 +236,12 @@ internal sealed class SelectionEngine : IDisposable
     /// <summary>The reveal key is physically down (either Win key for "win").</summary>
     private static bool IsRevealHeld(int reveal) => IsKeyDown(reveal) || (reveal == VK_LWIN && IsKeyDown(VK_RWIN));
 
-    private bool PendingAlive() => Volatile.Read(ref _pending) is { } p && Environment.TickCount64 - p.Ticks <= PendingWindowMs;
+    private bool PendingAlive()
+    {
+        long now = Environment.TickCount64;
+        return (Volatile.Read(ref _pending) is { } p && now - p.Ticks <= PendingWindowMs)
+            || (Volatile.Read(ref _pendingDeferred) is { } d && now - d.Ticks <= PendingWindowMs);
+    }
 
     /// <summary>
     /// When the reveal key went down for a tap that may reveal the pending bar; 0 = no tap in progress. Any other key
@@ -255,6 +283,11 @@ internal sealed class SelectionEngine : IDisposable
 
     private void OnKey(uint vk)
     {
+        int activeHotkey = Volatile.Read(ref _hotkeyActiveVk);
+        if (activeHotkey != 0 && vk == (uint)activeHotkey
+            && Environment.TickCount64 - Volatile.Read(ref _hotkeyActiveTicks) <= HotkeyRepeatGuardMs)
+            return; // auto-repeat of the trigger hotkey while the user is releasing it
+
         var cfg = _store.Current;
         int reveal = RevealKeyVk(cfg.ShowKey);
         if (cfg.ShowMode == "key" && IsRevealKey(vk, reveal))
@@ -271,6 +304,8 @@ internal sealed class SelectionEngine : IDisposable
         // Bare modifiers never dismiss: holding Ctrl auto-repeats key-downs, which would hide the bar
         // right after a Ctrl+double-click shows it.
         if (IsModifier(vk)) return;
+        Volatile.Write(ref _pending, null);
+        Volatile.Write(ref _pendingDeferred, null);
         if (_popupVisible) RequestHide();
         Interlocked.Increment(ref _seq);
     }
@@ -278,16 +313,29 @@ internal sealed class SelectionEngine : IDisposable
     /// <summary>The reveal key released after a clean tap: show the bar waiting for it.</summary>
     private void OnKeyUp(uint vk)
     {
+        int activeHotkey = Volatile.Read(ref _hotkeyActiveVk);
+        if (activeHotkey != 0 && vk == (uint)activeHotkey)
+        {
+            Volatile.Write(ref _hotkeyActiveVk, 0);
+            return;
+        }
         var cfg = _store.Current;
         if (cfg.ShowMode != "key" || !IsRevealKey(vk, RevealKeyVk(cfg.ShowKey))) return;
         long down = Interlocked.Exchange(ref _tapDownTicks, 0);
         if (down == 0 || Environment.TickCount64 - down > TapMaxMs) return;
-        if (Interlocked.Exchange(ref _pending, null) is not { } p || Environment.TickCount64 - p.Ticks > PendingWindowMs) return;
-        _ui.InvokeAsync(() =>
+        long now = Environment.TickCount64;
+        if (Interlocked.Exchange(ref _pending, null) is { } p && now - p.Ticks <= PendingWindowMs)
         {
-            try { _popup.ShowFor(p.Selection, p.Actions, cfg); }
-            catch (Exception ex) { Log.Error("popup show failed", ex); }
-        }, DispatcherPriority.Send);
+            Volatile.Write(ref _pendingDeferred, null);
+            _ui.InvokeAsync(() =>
+            {
+                try { _popup.ShowFor(p.Selection, p.Actions, cfg); }
+                catch (Exception ex) { Log.Error("popup show failed", ex); }
+            }, DispatcherPriority.Send);
+            return;
+        }
+        if (Interlocked.Exchange(ref _pendingDeferred, null) is { } d && now - d.Ticks <= PendingWindowMs)
+            Enqueue(() => DeferredClipboardCaptureJob(d));
     }
 
     private static int Dist(int x1, int y1, int x2, int y2) => Math.Max(Math.Abs(x1 - x2), Math.Abs(y1 - y2));
@@ -324,40 +372,152 @@ internal sealed class SelectionEngine : IDisposable
         if (seq != Volatile.Read(ref _seq)) return false;
 
         IntPtr source = GetForegroundWindow();
+        if (!IsEligibleSource(source, cfg, out var proc)) return false;
+
+        // Stay completely out of the way during mouse selection in terminals (avoids breaking right-click copy,
+        // Ctrl+Shift+C, copy-on-select and Alt shortcuts); the user invokes PopBar via the global trigger hotkey.
+        if (ClipboardCaptureStrategy.IsTerminalWindow(source, proc)) return false;
+
+        bool keyModeWaiting = cfg.ShowMode == "key" && !IsRevealHeld(RevealKeyVk(cfg.ShowKey));
+        bool wantClipboard = !cfg.ClipboardFallbackOff && (cfg.ClipboardFallbackAlways || dbl || shift || ibeam || IsIBeamCursor());
+        // In "key" mode, defer clipboard fallback until the user actually taps the reveal key.
+        bool allowClipboardNow = wantClipboard && !keyModeWaiting;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var result = _capture.CaptureDetailed(
+            x, y, allowClipboardNow, cfg.NoClipboardApps, start,
+            isCancelled: () => seq != Volatile.Read(ref _seq));
+        if (seq != Volatile.Read(ref _seq)) return false;
+        if (result.IsTerminal) return false; // embedded IDE terminal: require explicit hotkey
+
+        var captured = result.Text;
+        if (captured == null || string.IsNullOrWhiteSpace(captured.Text))
+        {
+            if (keyModeWaiting && wantClipboard && !result.Settled
+                && !ClipboardCaptureStrategy.IsTerminal(source, proc, cfg.NoClipboardApps))
+            {
+                Volatile.Write(ref _pendingDeferred, new PendingDeferred(seq, source, x, y, start, cfg, Environment.TickCount64));
+                if (update && _popupVisible) RequestHide();
+                return true;
+            }
+            return false;
+        }
+
+        return PresentCaptured(seq, source, proc, x, y, start, captured, result.Method, sw.ElapsedMilliseconds, cfg, keyModeWaiting, update);
+    }
+
+    /// <summary>Runs clipboard fallback for a "key" mode selection only after the user explicitly tapped the reveal key.</summary>
+    private void DeferredClipboardCaptureJob(PendingDeferred d)
+    {
+        if (d.Seq != Volatile.Read(ref _seq)) return;
+        IntPtr source = GetForegroundWindow();
+        if (source != d.SourceWindow || !IsEligibleSource(source, d.Config, out var proc)) return;
+        if (ClipboardCaptureStrategy.IsTerminal(source, proc, d.Config.NoClipboardApps)) return;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var result = _capture.CaptureDetailed(
+            d.X, d.Y, allowClipboard: true, d.Config.NoClipboardApps, d.Start,
+            isCancelled: () => d.Seq != Volatile.Read(ref _seq));
+        if (d.Seq != Volatile.Read(ref _seq) || result.IsTerminal || result.Text == null) return;
+        PresentCaptured(d.Seq, source, proc, d.X, d.Y, d.Start, result.Text, result.Method, sw.ElapsedMilliseconds, d.Config, keyModeWaiting: false, update: false);
+    }
+
+    /// <summary>
+    /// Triggered by the global capture hotkey (e.g. Ctrl+Alt+P): captures the current selection in any app —
+    /// including terminals, embedded IDE terminals (via safe Ctrl+Insert / Ctrl+Shift+C / copy-on-select fallback)
+    /// and keyboard selections — and shows the bar immediately.
+    /// </summary>
+    public void TriggerByHotkey()
+    {
+        var cfg = _store.Current;
+        if (!cfg.Enabled || _panels.SuppressCapture) return;
+        int hotkeyVk = HotkeyManager.TryParse(cfg.TriggerHotkey, out _, out uint vk) ? (int)vk : 0;
+        if (hotkeyVk != 0)
+        {
+            Volatile.Write(ref _hotkeyActiveTicks, Environment.TickCount64);
+            Volatile.Write(ref _hotkeyActiveVk, hotkeyVk);
+        }
+        Volatile.Write(ref _pending, null);
+        Volatile.Write(ref _pendingDeferred, null);
+        int seq = Interlocked.Increment(ref _seq);
+        IntPtr source = GetForegroundWindow();
+        GetCursorPos(out var pt);
+        Enqueue(() => HotkeyCaptureJob(seq, source, pt.X, pt.Y, hotkeyVk, cfg));
+    }
+
+    private void HotkeyCaptureJob(int seq, IntPtr source, int x, int y, int hotkeyVk, AppConfig cfg)
+    {
+        if (seq != Volatile.Read(ref _seq)) return;
+        if (!IsEligibleSource(source, cfg, out var proc)) return;
+
+        var recent = Volatile.Read(ref _lastMouseSel);
+        bool recentMatch = recent != null && recent.Window == source
+            && Environment.TickCount64 - recent.Ticks <= RecentMouseWindowMs;
+        (int X, int Y)? start = recentMatch && Dist(recent!.X, recent.Y, x, y) <= 120 ? recent.Start : null;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var result = _capture.CaptureDetailed(
+            x, y, allowClipboard: true, cfg.NoClipboardApps, start,
+            explicitHotkey: true, hotkeyReleaseVk: hotkeyVk,
+            isCancelled: () => seq != Volatile.Read(ref _seq));
+        if (seq != Volatile.Read(ref _seq)) return;
+
+        var captured = result.Text;
+        var method = result.Method;
+        // Terminals with "copy on select" (PuTTY, Windows Terminal, VS Code) already placed the selection on the
+        // clipboard on mouse-up and cleared it, so Ctrl+Insert / Ctrl+Shift+C won't bump the sequence number again.
+        if (captured == null && result.IsTerminal && recentMatch && GetClipboardSequenceNumber() != recent!.ClipSeqAtDown)
+        {
+            var clipText = ClipboardBackup.GetText();
+            if (!string.IsNullOrWhiteSpace(clipText))
+            {
+                captured = new CapturedText(clipText);
+                method = CaptureMethod.Clipboard;
+            }
+        }
+        if (captured == null) return;
+        PresentCaptured(seq, source, proc, x, y, start, captured, method, sw.ElapsedMilliseconds, cfg, keyModeWaiting: false, update: false);
+    }
+
+    private static bool IsEligibleSource(IntPtr source, AppConfig cfg, out string proc)
+    {
+        proc = "";
         if (source == IntPtr.Zero) return false;
         // Never treat our own windows (settings, panels, plugin overlays) as a selection source.
         GetWindowThreadProcessId(source, out uint srcPid);
         if (srcPid == (uint)Environment.ProcessId) return false;
-        if (cfg.ExcludedApps.Count > 0)
-        {
-            var proc = GetWindowProcessName(source);
-            if (cfg.ExcludedApps.Any(p => string.Equals(p.Trim(), proc, StringComparison.OrdinalIgnoreCase))) return false;
-        }
+        string procName = GetWindowProcessName(source);
+        proc = procName;
+        if (cfg.ExcludedApps.Count > 0
+            && cfg.ExcludedApps.Any(p => string.Equals(p.Trim(), procName, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        return true;
+    }
 
-        bool allowClipboard = !cfg.ClipboardFallbackOff && (cfg.ClipboardFallbackAlways || dbl || shift || ibeam || IsIBeamCursor());
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var captured = _capture.Capture(x, y, allowClipboard, cfg.NoClipboardApps, out var method, start);
-        if (seq != Volatile.Read(ref _seq)) return false;
-        var text = captured?.Text;
+    private bool PresentCaptured(int seq, IntPtr source, string proc, int x, int y, (int X, int Y)? start,
+        CapturedText captured, CaptureMethod method, long elapsedMs, AppConfig cfg, bool keyModeWaiting, bool update)
+    {
+        var text = captured.Text;
         if (string.IsNullOrWhiteSpace(text)) return false;
         if (text.Length > cfg.MaxTextLength) return false;
 
         var sel = new Selection(text, source, x, y)
         {
-            Bounds = captured!.Bounds,
+            Bounds = captured.Bounds,
             StartX = start?.X,
             StartY = start?.Y,
             LineHeight = captured.Bounds == null ? CaretProbe.LineHeight(source) : null,
         };
         var actions = ResolveActions(sel, cfg);
         if (actions.Count == 0) return false;
-        Log.Info($"captured {text.Length} chars via {method} from {GetWindowProcessName(source)} in {sw.ElapsedMilliseconds}ms"
+        Log.Info($"captured {text.Length} chars via {method} from {proc} in {elapsedMs}ms"
             + (sel.Bounds is { } b ? $", text at {b.Left},{b.Top} {b.Width}x{b.Height}" : sel.LineHeight is { } lh ? $", line {lh}px" : ""));
 
-        if (cfg.ShowMode == "key" && !IsRevealHeld(RevealKeyVk(cfg.ShowKey)))
+        if (keyModeWaiting)
         {
             // Wait for the reveal key (see OnKey) instead of popping up right away.
             Volatile.Write(ref _pending, new PendingShow(sel, actions, Environment.TickCount64));
+            Volatile.Write(ref _pendingDeferred, null);
             if (update && _popupVisible) RequestHide(); // the revealed bar shows the old text; wait for the key again
             return true;
         }
