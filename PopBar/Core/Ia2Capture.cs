@@ -43,13 +43,16 @@ internal sealed class Ia2CaptureStrategy : ITextCaptureStrategy
         acc = Focused(acc);
         var text = TextOf(acc);
         if (text == null) return CaptureAttempt.Unsupported;
-        if (HasState(acc, STATE_SYSTEM_PROTECTED)) return CaptureAttempt.NoSelection; // password field
+        if (HasState(acc, STATE_SYSTEM_PROTECTED)) { ctx.IsPassword = true; return CaptureAttempt.NoSelection; } // password field
 
         var walk = new Walk();
         walk.Collect(text, 0);
         // "No selection" is final only where the selection lives on the focused object itself: a document or a text field.
-        // Chromium / Edge windows are never settled on empty: PDF viewers, canvas docs, Shadow DOM and Monaco hide selections from IA2 too.
-        bool settled = !IsChromium(ctx) && Role(acc) is ROLE_SYSTEM_DOCUMENT or ROLE_SYSTEM_TEXT;
+        // Chromium / Edge and terminal windows are never settled on empty via IA2.
+        bool settled = !IsChromium(ctx)
+            && !ctx.IsEmbeddedTerminal
+            && !ClipboardCaptureStrategy.IsTerminalWindow(ctx.ForegroundWindow, ctx.ForegroundProcess)
+            && Role(acc) is ROLE_SYSTEM_DOCUMENT or ROLE_SYSTEM_TEXT;
         var s = walk.Result();
         if (s.Length > MaxChars) return CaptureAttempt.NoSelection;
         return CaptureAttempt.From(s, TextBounds.Plausible(walk.Bounds(), ctx), settled);

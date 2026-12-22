@@ -20,6 +20,23 @@ public class RevealKeyTests
         Assert.Equal(vk, SelectionEngine.RevealKeyVk(key));
 
     [Theory]
+    [InlineData("alt", 0u, VK_MENU, false)]
+    [InlineData("F8", 0u, VK_F8, false)]
+    [InlineData("Alt+Q", 0x1u, 0x51, true)]
+    [InlineData("Ctrl+Alt+P", 0x3u, 0x50, true)]
+    [InlineData("Ctrl+Shift+Space", 0x6u, 0x20, true)]
+    [InlineData("Ctrl+", 0u, VK_MENU, false)]       // incomplete chord: falls back to Alt
+    [InlineData("A", 0u, VK_MENU, false)]           // bare letter: falls back to Alt
+    [InlineData("", 0u, VK_MENU, false)]
+    public void Reveal_binding_parses_single_keys_and_modifier_chords(string gesture, uint expectedMods, int expectedVk, bool expectedChord)
+    {
+        var b = SelectionEngine.ParseRevealBinding(gesture);
+        Assert.Equal(expectedMods, b.Modifiers);
+        Assert.Equal(expectedVk, b.Vk);
+        Assert.Equal(expectedChord, b.IsChord);
+    }
+
+    [Theory]
     [InlineData(Key.LeftAlt, true)]
     [InlineData(Key.RWin, true)]
     [InlineData(Key.F12, true)]

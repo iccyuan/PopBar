@@ -27,7 +27,6 @@ public class ConfigMigrationTests
         Assert.True(migrated);
         Assert.Equal(new AppConfig().ConfigVersion, cfg.ConfigVersion);
         Assert.Equal("system", cfg.Theme);
-        Assert.Equal("key", cfg.ShowMode);
         Assert.DoesNotContain(cfg.Actions, a => a.Id is "upper" or "translate");
         var send = Assert.Single(cfg.Actions, a => a.Ref == "sendto:notepad");
         Assert.Equal("发送到", send.Label);
@@ -42,10 +41,10 @@ public class ConfigMigrationTests
     [Fact]
     public void Current_file_is_left_alone()
     {
-        var cfg = ConfigStore.Parse($$"""{ "configVersion": {{new AppConfig().ConfigVersion}}, "theme": "dark", "showMode": "auto" }""", out bool migrated);
+        var cfg = ConfigStore.Parse($$"""{ "configVersion": {{new AppConfig().ConfigVersion}}, "theme": "dark", "showKey": "Alt+Q" }""", out bool migrated);
         Assert.False(migrated);
         Assert.Equal("dark", cfg.Theme);
-        Assert.Equal("auto", cfg.ShowMode);
+        Assert.Equal("Alt+Q", cfg.ShowKey);
         Assert.NotEmpty(cfg.Actions); // an empty action list gets the defaults
     }
 

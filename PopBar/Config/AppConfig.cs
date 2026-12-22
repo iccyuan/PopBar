@@ -25,25 +25,22 @@ public sealed class AppConfig
     /// </summary>
     public List<string>? TrayMenuItems { get; set; }
 
-    /// <summary>"key" (default) = bar appears only after pressing <see cref="ShowKey"/> (held during the selection, or tapped alone within a few seconds); "auto" = right after a selection.</summary>
-    public string ShowMode { get; set; } = "key";
-    /// <summary>alt | shift | ctrl | win (or a key name) — the key whose tap reveals the bar in "key" mode.</summary>
+    /// <summary>
+    /// Key or chord that reveals PopBar ("alt", "shift", "ctrl", "win", "F8", "CapsLock", or a chord like "Alt+Q" / "Ctrl+Alt+P").
+    /// Always required — mouse selection alone never pops up or touches the clipboard.
+    /// </summary>
     public string ShowKey { get; set; } = "alt";
-    /// <summary>Global shortcut (e.g. "Ctrl+Alt+P") that captures the current selection immediately in any app, including terminals and embedded IDE terminals. Empty = disabled.</summary>
-    public string TriggerHotkey { get; set; } = "Ctrl+Alt+P";
 
     public bool TriggerOnDrag { get; set; } = true;
     public bool TriggerOnDoubleClick { get; set; } = true;
     public bool TriggerOnShiftClick { get; set; } = true;
 
-    /// <summary>"ibeam" = only when the cursor is an I-beam or on double click, "always", "off".</summary>
-    public string ClipboardFallback { get; set; } = "ibeam";
+    /// <summary>Allow clipboard fallback when direct APIs cannot read the selection ("off" = disabled; any other value = enabled, kept as string for backwards compatibility with "ibeam"/"always").</summary>
+    public string ClipboardFallback { get; set; } = "always";
 
     /// <summary>Keep the Java Access Bridge switched on for Java apps (~/.accessibility.properties), so their selection is read without Ctrl+C.</summary>
     public bool JavaAccessBridge { get; set; } = true;
 
-    /// <summary>Delay between mouse-up and reading the selection (lets the app finish selecting).</summary>
-    public int ShowDelayMs { get; set; } = 60;
     public int MaxTextLength { get; set; } = 10000;
 
     /// <summary>"system" (default), "dark" or "light".</summary>
@@ -98,8 +95,6 @@ public sealed class AppConfig
 
     [JsonIgnore]
     public bool ClipboardFallbackOff => string.Equals(ClipboardFallback, "off", StringComparison.OrdinalIgnoreCase);
-    [JsonIgnore]
-    public bool ClipboardFallbackAlways => string.Equals(ClipboardFallback, "always", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>One model service: a provider ("anthropic" = the official SDK, "openai" = any /chat/completions endpoint, ...) and its connection.</summary>

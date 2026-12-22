@@ -120,7 +120,11 @@ internal static class ClipboardBackup
                 finally { GlobalUnlock(h); }
             }
         }
-        catch (Exception ex) { Log.Error("clipboard snapshot failed", ex); }
+        catch (Exception ex)
+        {
+            Log.Error("clipboard snapshot failed", ex);
+            return null; // never restore a half-captured snapshot over the user's clipboard
+        }
         finally { CloseClipboard(); }
         return snap;
     }

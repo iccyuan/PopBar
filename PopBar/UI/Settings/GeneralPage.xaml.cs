@@ -12,11 +12,7 @@ namespace PopBar.UI;
 /// </summary>
 internal partial class GeneralPage : SettingsPage
 {
-    /// <summary>A choice of <see cref="AppConfig.ClipboardFallback"/>; Key / Value as in the other combos.</summary>
-    private sealed record FallbackOption(string Key, string Value, string Tip);
-
     private string _showKey = "alt";
-    private string _triggerHotkey = "Ctrl+Alt+P";
     /// <summary>Draft of <see cref="AppConfig.TrayMenuItems"/>; null = never customised.</summary>
     private List<string>? _trayMenu;
     private DispatcherTimer? _appearanceTimer;
@@ -24,22 +20,6 @@ internal partial class GeneralPage : SettingsPage
     public GeneralPage()
     {
         InitializeComponent();
-        FallbackCombo.ItemsSource = new List<FallbackOption>
-        {
-            new("ibeam", "只在选中的是文字时（推荐）", "鼠标是 I 形文本光标，或双击选中时才按 Ctrl+C；框选文件、图片时不会误复制"),
-            new("always", "每次拖选都试", "有些程序鼠标停在文字上仍是箭头，用这一项才能取词；但框选文件、图片时也会去复制"),
-            new("off", "从不", "读不出文字的程序里就不取词"),
-        };
-        // each option explains itself on hover, the closed box shows the chosen one's explanation
-        var itemStyle = new Style(typeof(ComboBoxItem), (Style)FindResource(typeof(ComboBoxItem)));
-        itemStyle.Setters.Add(new Setter(ToolTipProperty, new System.Windows.Data.Binding(nameof(FallbackOption.Tip))));
-        FallbackCombo.ItemContainerStyle = itemStyle;
-        FallbackCombo.SelectionChanged += (_, _) => FallbackCombo.ToolTip = (FallbackCombo.SelectedItem as FallbackOption)?.Tip;
-        ShowModeCombo.ItemsSource = new List<KeyValuePair<string, string>>
-        {
-            new("key", "按键后显示"),
-            new("auto", "选中后自动显示"),
-        };
         ThemeCombo.ItemsSource = new List<KeyValuePair<string, string>>
         {
             new("system", "跟随系统"),
@@ -47,22 +27,23 @@ internal partial class GeneralPage : SettingsPage
             new("light", "浅色"),
         };
         MaxItemsCombo.ItemsSource = new[] { 4, 5, 6, 7, 8, 10, 12 }.Select(n => new KeyValuePair<string, string>(n.ToString(), $"{n} 个")).Append(new("0", "不限制")).ToList();
-        // A reveal key is tapped alone, so it must be one that does nothing while typing: modifiers, F-keys and the
-        // lock / toggle keys (whose own effect is held back while a bar waits). Letters, Space, Enter... would eat input.
+        // Bare single keys must do nothing while typing; any other key is allowed inside a modifier chord (e.g. Alt+Q).
         ShowKeyBox.AcceptKey = Core.SelectionEngine.IsAllowedRevealKey;
-        ShowKeyBox.RejectHint = "请按 Alt / Shift / Ctrl / Win、F1–F24、CapsLock 等";
+        ShowKeyBox.RejectHint = "请按 Alt / Shift / Ctrl / Win、F1–F24、CapsLock，或组合键";
         ShowKeyBox.GestureChanged += g =>
         {
-            _showKey = string.IsNullOrWhiteSpace(g) ? "alt" : g; // cleared: back to the default
+            _showKey = string.IsNullOrWhiteSpace(g) ? "alt" : g; // cleared: back to the default (a key is always required)
             ShowKeyBox.Gesture = _showKey;
+            UpdateMouseGestureState();
             RaiseEdited();
         };
-        TriggerHotkeyBox.GestureChanged += g =>
-        {
-            _triggerHotkey = g ?? "";
-            TriggerHotkeyBox.Gesture = _triggerHotkey;
-            RaiseEdited();
-        };
+    }
+
+    private void UpdateMouseGestureState()
+    {
+        bool chord = Core.SelectionEngine.ParseRevealBinding(_showKey).IsChord;
+        MouseGesturesPanel.IsEnabled = !chord;
+        MouseGesturesPanel.Opacity = chord ? 0.5 : 1.0;
     }
 
     protected override void OnAttach()
@@ -79,20 +60,14 @@ internal partial class GeneralPage : SettingsPage
         AutoStartSw.IsChecked = c.AutoStart;
         TrayClickCombo.SelectedValue = c.TrayClick;
         if (TrayClickCombo.SelectedIndex < 0) TrayClickCombo.SelectedIndex = 0;
-        ShowModeCombo.SelectedValue = c.ShowMode;
-        if (ShowModeCombo.SelectedIndex < 0) ShowModeCombo.SelectedIndex = 0;
         _showKey = string.IsNullOrWhiteSpace(c.ShowKey) ? "alt" : c.ShowKey;
         ShowKeyBox.Gesture = _showKey;
-        ShowKeyBox.IsEnabled = c.ShowMode == "key";
-        _triggerHotkey = c.TriggerHotkey ?? "";
-        TriggerHotkeyBox.Gesture = _triggerHotkey;
+        UpdateMouseGestureState();
         DragSw.IsChecked = c.TriggerOnDrag;
         DblSw.IsChecked = c.TriggerOnDoubleClick;
         ShiftSw.IsChecked = c.TriggerOnShiftClick;
-        FallbackCombo.SelectedValue = c.ClipboardFallback;
-        if (FallbackCombo.SelectedIndex < 0) FallbackCombo.SelectedIndex = 0;
+        FallbackSw.IsChecked = !c.ClipboardFallbackOff;
         JavaBridgeSw.IsChecked = c.JavaAccessBridge;
-        DelayBox.Text = c.ShowDelayMs.ToString();
         MaxLenBox.Text = c.MaxTextLength.ToString();
         _trayMenu = c.TrayMenuItems?.ToList();
         UpdateTrayMenuSummary();
@@ -111,15 +86,12 @@ internal partial class GeneralPage : SettingsPage
         c.Enabled = EnabledSw.IsChecked == true;
         c.AutoStart = AutoStartSw.IsChecked == true;
         c.TrayClick = TrayClickCombo.SelectedValue as string ?? "settings";
-        c.ShowMode = ShowModeCombo.SelectedValue as string ?? "key";
         c.ShowKey = _showKey;
-        c.TriggerHotkey = _triggerHotkey;
         c.TriggerOnDrag = DragSw.IsChecked == true;
         c.TriggerOnDoubleClick = DblSw.IsChecked == true;
         c.TriggerOnShiftClick = ShiftSw.IsChecked == true;
-        c.ClipboardFallback = FallbackCombo.SelectedValue as string ?? "ibeam";
+        c.ClipboardFallback = FallbackSw.IsChecked == true ? "always" : "off";
         c.JavaAccessBridge = JavaBridgeSw.IsChecked == true;
-        c.ShowDelayMs = ParseInt(DelayBox.Text, 60, 0, 2000);
         c.MaxTextLength = ParseInt(MaxLenBox.Text, 10000, 1, 1_000_000);
         c.TrayMenuItems = _trayMenu?.ToList();
     }
@@ -142,6 +114,7 @@ internal partial class GeneralPage : SettingsPage
             _ when sender == DragSw => c => c.TriggerOnDrag = on,
             _ when sender == DblSw => c => c.TriggerOnDoubleClick = on,
             _ when sender == ShiftSw => c => c.TriggerOnShiftClick = on,
+            _ when sender == FallbackSw => c => c.ClipboardFallback = on ? "always" : "off",
             _ when sender == JavaBridgeSw => c => c.JavaAccessBridge = on,
             _ => null,
         };
@@ -150,12 +123,6 @@ internal partial class GeneralPage : SettingsPage
 
     private static int ParseInt(string s, int def, int min, int max) =>
         int.TryParse(s.Trim(), out var v) ? Math.Clamp(v, min, max) : def;
-
-    private void ShowMode_Changed(object sender, RoutedEventArgs e)
-    {
-        if (ShowKeyBox != null) ShowKeyBox.IsEnabled = (ShowModeCombo.SelectedValue as string) == "key";
-        RaiseEdited();
-    }
 
     // ---- appearance: previewed live and saved at once, no 保存 prompt (theme, labels, bar length, glass) ----
 

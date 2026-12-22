@@ -92,11 +92,34 @@ public class CaptureChainTests
     [InlineData("FinalShell.exe", true)]
     [InlineData("ConEmu64.exe", true)]
     [InlineData("wezterm-gui.exe", true)]
+    [InlineData("anyterminal-terminal.exe", true)]
+    [InlineData("anyterminal.exe", true)]
     [InlineData("mstsc.exe", false)]   // remote desktop, not a local terminal
     [InlineData("Code.exe", false)]    // IDE host; terminal is detected per-focus via UIA
     [InlineData("notepad.exe", false)]
     public void Standalone_terminals_are_classified_separately_from_remote_and_regular_apps(string proc, bool expected) =>
         Assert.Equal(expected, ClipboardCaptureStrategy.IsTerminalWindow(IntPtr.Zero, proc));
+
+    [Theory]
+    [InlineData("conhost.exe", false, false)]
+    [InlineData("cmd.exe", false, false)]
+    [InlineData("powershell.exe", false, false)]
+    [InlineData("bash.exe", false, false)]
+    [InlineData("git-bash.exe", false, false)]
+    [InlineData("WindowsTerminal.exe", false, false)]
+    [InlineData("anyterminal-terminal.exe", false, false)]
+    [InlineData("wezterm-gui.exe", false, false)]
+    [InlineData("putty.exe", false, false)]
+    [InlineData("mintty.exe", false, false)]
+    [InlineData("Xshell.exe", false, false)]
+    [InlineData("MobaXterm.exe", false, false)]
+    [InlineData("alacritty.exe", false, true)]
+    [InlineData("Tabby.exe", false, true)]
+    [InlineData("Code.exe", true, true)]   // embedded xterm.js terminal
+    [InlineData("notepad.exe", false, false)]
+    public void Classic_terminals_never_use_ctrl_shift_c_while_modern_and_embedded_terminals_do(
+        string proc, bool isEmbedded, bool expected) =>
+        Assert.Equal(expected, ClipboardCaptureStrategy.SupportsCtrlShiftC(IntPtr.Zero, proc, isEmbedded));
 
     [Fact]
     public void Clipboard_strategy_blocks_automatic_capture_in_terminals_and_unknown_processes_but_allows_explicit_hotkey_in_terminals()
@@ -161,6 +184,23 @@ public class CaptureChainTests
         var hotkeyResult = new TextCapture([uia, clipboard]).CaptureWithContext(hotkeyCtx);
         Assert.Equal("terminal text", hotkeyResult.Text?.Text);
         Assert.True(hotkeyResult.IsTerminal);
+    }
+
+    [Fact]
+    public void Settled_uia_no_selection_in_windows_terminal_does_not_inject_copy_keys()
+    {
+        var clipboard = new Fake(CaptureMethod.Clipboard, () => CaptureAttempt.Got(new CapturedText("should not run")));
+        var uia = new CaptureSpy(_ => CaptureAttempt.NoSelection);
+
+        var ctx = new CaptureContext(0, 0, new IntPtr(1), "WindowsTerminal.exe", AllowClipboard: true, Array.Empty<string>())
+        {
+            ExplicitHotkey = true,
+        };
+        var result = new TextCapture([uia, clipboard]).CaptureWithContext(ctx);
+        Assert.Null(result.Text);
+        Assert.True(result.Settled);
+        Assert.True(result.IsTerminal);
+        Assert.Equal(0, clipboard.Calls);
     }
 
     [Fact]

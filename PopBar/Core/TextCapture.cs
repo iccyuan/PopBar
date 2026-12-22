@@ -22,6 +22,8 @@ internal sealed record CaptureContext(int X, int Y, IntPtr ForegroundWindow, str
     public Func<bool>? IsCancelled { get; init; }
     /// <summary>Set by UIA probing when focus is inside an embedded terminal (e.g. VS Code / Cursor xterm.js).</summary>
     public bool IsEmbeddedTerminal { get; set; }
+    /// <summary>Set when the focused control is a password field (never fall through to clipboard).</summary>
+    public bool IsPassword { get; set; }
 }
 
 /// <summary>A read selection; <paramref name="Bounds"/> is the selected text's on-screen rectangle (physical pixels) when known.</summary>
@@ -119,7 +121,7 @@ internal sealed class TextCapture
 
             if (!string.IsNullOrWhiteSpace(got.Text?.Text))
                 return new(got.Text, s.Method, Settled: true, IsTerminal: isTerminal);
-            if (got.Settled)
+            if (got.Settled || ctx.IsPassword)
                 return new(null, s.Method, Settled: true, IsTerminal: isTerminal);
         }
         return new(null, CaptureMethod.None, Settled: false, IsTerminal: isTerminal);
@@ -254,7 +256,7 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
         {
             totalProbes++;
             if (Probe(get, checkTerminal) is { } got) return CaptureAttempt.Got(got);
-            if (state.Password) return CaptureAttempt.NoSelection;
+            if (state.Password) { ctx.IsPassword = true; return CaptureAttempt.NoSelection; }
             if (ctx.IsEmbeddedTerminal && !ctx.ExplicitHotkey) return CaptureAttempt.NoSelection;
         }
 
@@ -277,9 +279,9 @@ internal sealed class UiaCaptureStrategy : ITextCaptureStrategy
             throw lastError;
         }
 
-        // On an explicit hotkey inside a terminal (standalone or embedded), never settle on empty so the chain
-        // can still fall through to safe terminal copy (Ctrl+Insert / Ctrl+Shift+C).
-        if (ctx.ExplicitHotkey && (ctx.IsEmbeddedTerminal || ClipboardCaptureStrategy.IsTerminalWindow(ctx.ForegroundWindow, ctx.ForegroundProcess)))
+        // Embedded terminals (e.g. xterm.js canvas inside VS Code) cannot be trusted to report empty via UIA,
+        // whereas standalone XAML terminals (Windows Terminal) expose faithful UIA selections so empty settles and sends no keys.
+        if (ctx.ExplicitHotkey && ctx.IsEmbeddedTerminal)
             return CaptureAttempt.Unsupported;
 
         return state.Settled ? CaptureAttempt.NoSelection : CaptureAttempt.Unsupported;
@@ -490,17 +492,44 @@ internal sealed class ClipboardCaptureStrategy : ITextCaptureStrategy
         "VanDyke_SecureCRT",
     };
 
-    /// <summary>Standalone terminal emulators and SSH clients (never receive automatic Ctrl+C; hotkey mode uses Ctrl+Insert / Ctrl+Shift+C).</summary>
-    public static readonly HashSet<string> BuiltinTerminalApps = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// Terminals that natively support Ctrl+Insert (and/or UIA) and where Ctrl+Shift+C can fall through to ConPTY /
+    /// shell as ASCII 0x03 (SIGINT) when no selection is active (e.g. Git Bash inside Windows Terminal, conhost, PuTTY).
+    /// Only Ctrl+Insert is ever sent to these — never Ctrl+Shift+C or bare Ctrl+C.
+    /// </summary>
+    private static readonly HashSet<string> CtrlInsertOnlyClasses = new(StringComparer.Ordinal)
+    {
+        "ConsoleWindowClass",            // conhost
+        "CASCADIA_HOSTING_WINDOW_CLASS", // Windows Terminal (supports UIA + Ctrl+Insert; Ctrl+Shift+C can pass ^C to Git Bash)
+        "mintty",
+        "PuTTY",
+        "VirtualConsoleClass",           // ConEmu / Cmder
+        "TMobaXtermForm",
+        "XshellMainFrame",
+        "VanDyke_SecureCRT",
+    };
+
+    private static readonly HashSet<string> CtrlInsertOnlyApps = new(StringComparer.OrdinalIgnoreCase)
     {
         "WindowsTerminal.exe", "conhost.exe", "OpenConsole.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
+        "bash.exe", "git-bash.exe", "sh.exe", "wsl.exe",
         "mintty.exe", "putty.exe", "puttyng.exe", "superputty.exe", "ttermpro.exe",
-        "alacritty.exe", "wezterm-gui.exe", "kitty.exe", "ghostty.exe", "rio.exe", "warp.exe",
-        "Tabby.exe", "Hyper.exe", "Termius.exe", "Terminus.exe", "Electerm.exe", "WindTerm.exe",
         "Xshell.exe", "XshellCore.exe", "SecureCRT.exe", "MobaXterm.exe", "MobaXterm_Personal.exe",
         "FinalShell.exe", "ConEmu.exe", "ConEmu64.exe", "ConEmuC.exe", "ConEmuC64.exe", "Cmder.exe",
+        "wezterm-gui.exe", "anyterminal.exe", "anyterminal-terminal.exe",
+    };
+
+    /// <summary>Terminals that rely on Ctrl+Shift+C as their primary copy shortcut and swallow it safely.</summary>
+    private static readonly HashSet<string> CtrlShiftCTerminalApps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "alacritty.exe", "kitty.exe", "ghostty.exe", "rio.exe", "warp.exe",
+        "Tabby.exe", "Hyper.exe", "Termius.exe", "Terminus.exe", "Electerm.exe", "WindTerm.exe",
         "FluentTerminal.App.exe",
     };
+
+    /// <summary>Standalone terminal emulators and SSH clients (never receive automatic Ctrl+C; key mode uses safe chords).</summary>
+    public static readonly HashSet<string> BuiltinTerminalApps = new(
+        CtrlInsertOnlyApps.Concat(CtrlShiftCTerminalApps), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Remote desktops and VMs where synthesized copy chords are forwarded to another machine.</summary>
     public static readonly HashSet<string> BuiltinRemoteApps = new(StringComparer.OrdinalIgnoreCase)
@@ -538,16 +567,35 @@ internal sealed class ClipboardCaptureStrategy : ITextCaptureStrategy
     {
         bool isTerminal = ctx.IsEmbeddedTerminal || IsTerminalWindow(ctx.ForegroundWindow, ctx.ForegroundProcess);
         string? text = isTerminal
-            ? InputSender.CopyTerminalSelection(ctx.HotkeyReleaseVk, ctx.IsCancelled)
-            : InputSender.CopySelection(waitForCtrl: ctx.ExplicitHotkey, extraReleaseVk: ctx.HotkeyReleaseVk, isCancelled: ctx.IsCancelled);
+            ? InputSender.CopyTerminalSelection(
+                SupportsCtrlShiftC(ctx.ForegroundWindow, ctx.ForegroundProcess, ctx.IsEmbeddedTerminal),
+                ctx.ForegroundWindow, ctx.HotkeyReleaseVk, ctx.IsCancelled)
+            : InputSender.CopySelection(
+                waitForCtrl: ctx.ExplicitHotkey, extraReleaseVk: ctx.HotkeyReleaseVk,
+                expectedForeground: ctx.ForegroundWindow, isCancelled: ctx.IsCancelled);
         return CaptureAttempt.From(text, null, settled: false);
+    }
+
+    /// <summary>
+    /// True only when the terminal relies on Ctrl+Shift+C for copy and safely swallows it (e.g. IDE / Web xterm.js,
+    /// Alacritty, Kitty, Tabby). False for Windows Terminal, conhost, Git Bash, PuTTY, AnyTerminal etc., which natively
+    /// support UIA / Ctrl+Insert and where Ctrl+Shift+C can leak through as SIGINT (^C) when no selection is active.
+    /// </summary>
+    public static bool SupportsCtrlShiftC(IntPtr hwnd, string proc, bool isEmbeddedTerminal)
+    {
+        if (isEmbeddedTerminal) return true;
+        if (hwnd != IntPtr.Zero && CtrlInsertOnlyClasses.Contains(GetWindowClass(hwnd))) return false;
+        if (proc.Length > 0 && CtrlInsertOnlyApps.Contains(proc)) return false;
+        return proc.Length > 0 && CtrlShiftCTerminalApps.Contains(proc);
     }
 
     /// <summary>True for standalone terminal / SSH windows (by class or process name).</summary>
     public static bool IsTerminalWindow(IntPtr hwnd, string proc)
     {
         if (hwnd != IntPtr.Zero && TerminalClasses.Contains(GetWindowClass(hwnd))) return true;
-        return proc.Length > 0 && BuiltinTerminalApps.Contains(proc);
+        if (proc.Length == 0) return false;
+        return BuiltinTerminalApps.Contains(proc)
+            || proc.Contains("terminal", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>True when automatic Ctrl+C must be skipped (terminals, remote desktops, VMs, user list, or unreadable process).</summary>

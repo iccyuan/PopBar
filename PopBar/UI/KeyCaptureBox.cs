@@ -5,30 +5,33 @@ using System.Windows.Input;
 namespace PopBar.UI;
 
 /// <summary>
-/// Click, then press a key: records either a single key ("ctrl", "F8", "CapsLock") or a chord ("Ctrl+Alt+O").
-/// Used by the settings window and exposed to plugins through <see cref="Sdk.IHostUi"/>.
+/// Click, then press a key: records a single key ("ctrl", "F8", "CapsLock"), a chord ("Ctrl+Alt+O"),
+/// or either (<see cref="CaptureMode.SingleOrChord"/>). Used by the settings window and exposed to plugins.
 /// </summary>
 public sealed class KeyCaptureBox : Button
 {
-    public enum CaptureMode { Single, Chord }
+    public enum CaptureMode { Single, Chord, SingleOrChord }
 
     public static readonly DependencyProperty GestureProperty = DependencyProperty.Register(nameof(Gesture), typeof(string), typeof(KeyCaptureBox),
         new PropertyMetadata("", (d, _) => ((KeyCaptureBox)d).Refresh()));
     public static readonly DependencyProperty ModeProperty = DependencyProperty.Register(nameof(Mode), typeof(CaptureMode), typeof(KeyCaptureBox),
         new PropertyMetadata(CaptureMode.Single));
 
-    /// <summary>Single mode: "ctrl" | "alt" | "shift" | "win" | WPF Key name. Chord mode: "Ctrl+Alt+O".</summary>
+    /// <summary>Single: "ctrl" | "alt" | "shift" | "win" | WPF Key name. Chord: "Ctrl+Alt+O".</summary>
     public string Gesture { get => (string)GetValue(GestureProperty); set => SetValue(GestureProperty, value); }
     public CaptureMode Mode { get => (CaptureMode)GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
 
     /// <summary>Raised after the user recorded a new gesture.</summary>
     public event Action<string>? GestureChanged;
 
-    /// <summary>Single mode: which keys may be recorded (null = any); a refused key leaves the box waiting and shows <see cref="RejectHint"/>.</summary>
+    /// <summary>Single / SingleOrChord mode: which bare keys may be recorded without modifiers (null = any).</summary>
     public Func<Key, bool>? AcceptKey { get; set; }
     public string RejectHint { get; set; } = "这个键不能用，换一个";
 
     private bool _capturing;
+    /// <summary>In SingleOrChord mode, a lone modifier pressed first: committed on release if no second key arrives.</summary>
+    private Key _pendingModifier;
+    private bool _pendingModifierDirty;
 
     public KeyCaptureBox()
     {
@@ -37,18 +40,40 @@ public sealed class KeyCaptureBox : Button
         MinWidth = 90;
         ToolTip = "点击后按下想用的键；Esc 取消，Backspace 清除";
         Click += (_, _) => Begin();
-        LostKeyboardFocus += (_, _) => { if (_capturing) { _capturing = false; Refresh(); } };
+        LostKeyboardFocus += (_, _) => { if (_capturing) { Cancel(); } };
         Refresh();
     }
 
     private void Begin()
     {
         _capturing = true;
-        Content = "按下按键…";
+        _pendingModifier = Key.None;
+        _pendingModifierDirty = false;
+        Content = Mode == CaptureMode.SingleOrChord ? "按下单键或组合键…" : "按下按键…";
         Focus();
     }
 
-    private void Refresh() => Content = _capturing ? "按下按键…" : DisplayName(Gesture);
+    private void Cancel()
+    {
+        _capturing = false;
+        _pendingModifier = Key.None;
+        _pendingModifierDirty = false;
+        Refresh();
+    }
+
+    private void Commit(string result)
+    {
+        _capturing = false;
+        _pendingModifier = Key.None;
+        _pendingModifierDirty = false;
+        Gesture = result;
+        Refresh();
+        GestureChanged?.Invoke(result);
+    }
+
+    private void Refresh() => Content = _capturing
+        ? (Mode == CaptureMode.SingleOrChord ? "按下单键或组合键…" : "按下按键…")
+        : DisplayName(Gesture);
 
     public static string DisplayName(string? gesture)
     {
@@ -60,57 +85,99 @@ public sealed class KeyCaptureBox : Button
         };
     }
 
+    private static string? ModifierName(Key key) => key switch
+    {
+        Key.LeftCtrl or Key.RightCtrl => "ctrl",
+        Key.LeftAlt or Key.RightAlt => "alt",
+        Key.LeftShift or Key.RightShift => "shift",
+        Key.LWin or Key.RWin => "win",
+        _ => null,
+    };
+
+    private static Key ResolveKey(KeyEventArgs e) => e.Key switch
+    {
+        Key.System => e.SystemKey,
+        Key.ImeProcessed => e.ImeProcessedKey, // Chinese IME swallows letter keys otherwise
+        _ => e.Key,
+    };
+
+    private static string BuildChord(ModifierKeys mods, Key key)
+    {
+        var parts = new List<string>(5);
+        if (mods.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
+        if (mods.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
+        if (mods.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
+        if (mods.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
+        parts.Add(KeyName(key));
+        return string.Join("+", parts);
+    }
+
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         if (!_capturing) { base.OnPreviewKeyDown(e); return; }
         e.Handled = true;
-        var key = e.Key switch
-        {
-            Key.System => e.SystemKey,
-            Key.ImeProcessed => e.ImeProcessedKey, // Chinese IME swallows letter keys otherwise
-            _ => e.Key,
-        };
-        if (key == Key.Escape) { _capturing = false; Refresh(); return; }
+        var key = ResolveKey(e);
+        if (key == Key.Escape) { Cancel(); return; }
         if (key is Key.Back or Key.Delete && Keyboard.Modifiers == ModifierKeys.None)
         {
-            // Clear: the shortcut becomes "未设置".
-            _capturing = false;
-            Gesture = "";
-            Refresh();
-            GestureChanged?.Invoke("");
+            Commit("");
             return;
         }
 
-        bool isModifier = key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
-        string result;
+        string? modName = ModifierName(key);
+        bool isModifier = modName != null;
+
         if (Mode == CaptureMode.Single)
         {
             if (AcceptKey != null && !AcceptKey(key)) { Content = RejectHint; return; }
-            result = key switch
-            {
-                Key.LeftCtrl or Key.RightCtrl => "ctrl",
-                Key.LeftAlt or Key.RightAlt => "alt",
-                Key.LeftShift or Key.RightShift => "shift",
-                Key.LWin or Key.RWin => "win",
-                _ => key.ToString(),
-            };
+            Commit(modName ?? key.ToString());
+            return;
         }
-        else
+
+        if (Mode == CaptureMode.Chord)
         {
             if (isModifier) return; // wait for the non-modifier key that completes the chord
-            var parts = new List<string>();
-            var mods = Keyboard.Modifiers;
-            if (mods.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
-            if (mods.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
-            if (mods.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
-            if (mods.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
-            parts.Add(KeyName(key));
-            result = string.Join("+", parts);
+            Commit(BuildChord(Keyboard.Modifiers, key));
+            return;
         }
-        _capturing = false;
-        Gesture = result;
-        Refresh();
-        GestureChanged?.Invoke(result);
+
+        // SingleOrChord: lone modifier commits on key-up; modifier + key commits immediately as a chord;
+        // allowed bare non-modifier commits immediately as a single key.
+        if (isModifier)
+        {
+            if (_pendingModifier == Key.None) _pendingModifier = key;
+            else if (_pendingModifier != key) _pendingModifierDirty = true; // multiple modifiers held: wait for a key to finish a chord
+            return;
+        }
+
+        var mods = Keyboard.Modifiers;
+        if (mods != ModifierKeys.None)
+        {
+            Commit(BuildChord(mods, key));
+            return;
+        }
+
+        if (AcceptKey != null && !AcceptKey(key)) { Content = RejectHint; return; }
+        Commit(key.ToString());
+    }
+
+    protected override void OnPreviewKeyUp(KeyEventArgs e)
+    {
+        if (!_capturing || Mode != CaptureMode.SingleOrChord) { base.OnPreviewKeyUp(e); return; }
+        var key = ResolveKey(e);
+        if (_pendingModifier == Key.None) return;
+        e.Handled = true;
+        if (!_pendingModifierDirty && key == _pendingModifier && ModifierName(key) is { } name)
+        {
+            if (AcceptKey != null && !AcceptKey(key)) { _pendingModifier = Key.None; Content = RejectHint; return; }
+            Commit(name);
+            return;
+        }
+        if (Keyboard.Modifiers == ModifierKeys.None)
+        {
+            _pendingModifier = Key.None;
+            _pendingModifierDirty = false;
+        }
     }
 
     private static string KeyName(Key key) => key switch

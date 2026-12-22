@@ -75,56 +75,75 @@ internal static class InputSender
 
     /// <summary>
     /// Copy the current selection of the foreground app via Ctrl+C without disturbing the user's clipboard.
-    /// Returns null when nothing was copied (sequence number unchanged), cancelled, or no text format was produced.
+    /// Returns null when nothing was copied (sequence number unchanged), cancelled, foreground changed, or no text format was produced.
     /// </summary>
-    public static string? CopySelection(int waitMs = 350, bool waitForCtrl = false, int extraReleaseVk = 0, Func<bool>? isCancelled = null)
+    public static string? CopySelection(
+        int waitMs = 350,
+        bool waitForCtrl = false,
+        int extraReleaseVk = 0,
+        IntPtr expectedForeground = default,
+        Func<bool>? isCancelled = null)
     {
         // In automatic capture, if the user is already holding Ctrl (e.g. about to press Ctrl+C / Ctrl+Shift+C),
         // bail out immediately so injecting Ctrl-up never breaks their own shortcut.
         if (!waitForCtrl && IsCtrlDown()) return null;
         lock (ClipboardBackup.Gate)
         {
-            if (!WaitModifiersReleased(waitForCtrl ? 1200 : 600, includeCtrl: true, extraVk: extraReleaseVk, isCancelled: isCancelled))
+            // When triggered explicitly while the user is still holding Ctrl (e.g. hold-Ctrl selection), wait only for
+            // Alt/Shift/Win/trigger key and reuse the held Ctrl instead of stalling 1200ms waiting for Ctrl release.
+            if (!WaitModifiersReleased(waitForCtrl ? 1200 : 600, includeCtrl: !waitForCtrl, extraVk: extraReleaseVk, isCancelled: isCancelled))
                 return null;
-            return CopyWithChords([(true, false, VK_C, false, waitMs)], isCancelled);
+            return CopyWithChords([(true, false, VK_C, false, waitMs)], expectedForeground, isCancelled);
         }
     }
 
     /// <summary>
     /// Copy the current selection of a terminal without ever sending bare Ctrl+C (which would send SIGINT):
-    /// tries Ctrl+Insert first (IBM CUA, widely supported by conhost / Windows Terminal / PuTTY / mintty / Xshell /
-    /// MobaXterm / ConEmu), then falls back to Ctrl+Shift+C (VS Code xterm.js / Alacritty / WezTerm / Tabby / Kitty).
+    /// classic CUA terminals (conhost, PuTTY, mintty, Xshell, MobaXterm...) only receive Ctrl+Insert because
+    /// Ctrl+Shift+C maps to ASCII 0x03 (SIGINT) there; modern terminals and xterm.js also fall back to Ctrl+Shift+C.
     /// </summary>
-    public static string? CopyTerminalSelection(int extraReleaseVk = 0, Func<bool>? isCancelled = null)
+    public static string? CopyTerminalSelection(
+        bool allowCtrlShiftC,
+        IntPtr expectedForeground = default,
+        int extraReleaseVk = 0,
+        Func<bool>? isCancelled = null)
     {
         lock (ClipboardBackup.Gate)
         {
-            if (!WaitModifiersReleased(1200, includeCtrl: true, extraVk: extraReleaseVk, isCancelled: isCancelled))
+            // Do not wait for Ctrl release: every terminal copy chord uses Ctrl, so if the user is holding Ctrl
+            // (e.g. hold-Ctrl selection) we reuse it directly instead of timing out after 1200ms.
+            if (!WaitModifiersReleased(1200, includeCtrl: false, extraVk: extraReleaseVk, isCancelled: isCancelled))
                 return null;
-            return CopyWithChords(
-            [
-                (true, false, VK_INSERT, true, 180),
-                (true, true, VK_C, false, 220),
-            ], isCancelled);
+            (bool Ctrl, bool Shift, ushort Vk, bool Extended, int WaitMs)[] chords = allowCtrlShiftC
+                ? [(true, false, VK_INSERT, true, 180), (true, true, VK_C, false, 220)]
+                : [(true, false, VK_INSERT, true, 220)];
+            return CopyWithChords(chords, expectedForeground, isCancelled);
         }
     }
 
     private static string? CopyWithChords(
         (bool Ctrl, bool Shift, ushort Vk, bool Extended, int WaitMs)[] chords,
+        IntPtr expectedForeground,
         Func<bool>? isCancelled)
     {
+        bool Aborted() => isCancelled?.Invoke() == true
+            || (expectedForeground != IntPtr.Zero && GetForegroundWindow() != expectedForeground);
+
+        if (Aborted()) return null;
         // Never inject a copy chord unless the user's current clipboard was safely backed up first.
         var snap = ClipboardBackup.Snapshot();
-        if (snap == null) return null;
-        if (isCancelled?.Invoke() == true) return null;
+        if (snap == null || Aborted()) return null;
 
         bool changed = false;
         uint copiedSeq = 0;
         foreach (var (ctrl, shift, vk, extended, waitMs) in chords)
         {
-            if (isCancelled?.Invoke() == true) return null;
+            if (Aborted()) return null;
             uint seq0 = GetClipboardSequenceNumber();
-            SendKeyChord(ctrl, shift, vk, extended);
+            // If Ctrl is already physically held, reuse it without injecting Ctrl-down / Ctrl-up (which would break
+            // the user's held modifier state or require waiting for release).
+            bool reuseHeldCtrl = ctrl && IsCtrlDown();
+            SendKeyChord(ctrl && !reuseHeldCtrl, shift, vk, extended);
 
             var deadline = Environment.TickCount64 + waitMs;
             while (Environment.TickCount64 < deadline)
@@ -161,12 +180,22 @@ internal static class InputSender
     /// <summary>Without delayed rendering we cannot tell when the paste happened; wait this long.</summary>
     private const int PasteFallbackMs = 300;
 
+    private static void SendPasteKeyFor(IntPtr targetHwnd)
+    {
+        string proc = targetHwnd == IntPtr.Zero ? "" : GetWindowProcessName(targetHwnd);
+        if (ClipboardCaptureStrategy.IsTerminalWindow(targetHwnd, proc))
+            SendKeyChord(ctrl: false, shift: true, VK_INSERT, extended: true);
+        else
+            SendCtrlCombo(VK_V);
+    }
+
     /// <summary>Replace the selection in the source window with <paramref name="text"/> (clipboard restored afterwards).</summary>
     public static void PasteText(string text, IntPtr sourceHwnd)
     {
         lock (ClipboardBackup.Gate)
         {
             var snap = ClipboardBackup.Snapshot();
+            if (snap == null) return; // never clobber the user's clipboard when backup failed
             // Delayed rendering tells us when the target reads the text; plain SetText is the fallback.
             bool offered = ClipboardOffer.Offer(text, sourceHwnd, out var read);
             if (!offered && !ClipboardBackup.SetText(text)) return;
@@ -174,7 +203,7 @@ internal static class InputSender
             Thread.Sleep(40);
             WaitModifiersReleased(600);
             if (offered) ClipboardOffer.PasteSent();
-            SendCtrlCombo(VK_V);
+            SendPasteKeyFor(sourceHwnd);
             if (!offered) Thread.Sleep(PasteFallbackMs);
             else if (read.Wait(PasteReadTimeoutMs)) Thread.Sleep(30); // let the reader finish and close the clipboard
             else Log.Warn($"paste: target did not read the clipboard within {PasteReadTimeoutMs} ms; restoring anyway");
@@ -184,13 +213,13 @@ internal static class InputSender
         }
     }
 
-    /// <summary>Plain Ctrl+V with whatever is on the clipboard.</summary>
+    /// <summary>Plain paste with whatever is on the clipboard (Shift+Insert for terminals, Ctrl+V elsewhere).</summary>
     public static void SendPaste(IntPtr sourceHwnd)
     {
         ForceForeground(sourceHwnd);
         Thread.Sleep(40);
         WaitModifiersReleased(600);
-        SendCtrlCombo(VK_V);
+        SendPasteKeyFor(sourceHwnd);
     }
 
     public static void CopyToClipboard(string text)

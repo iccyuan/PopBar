@@ -58,41 +58,31 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="显示方式" VerticalAlignment="Center"/>
-                        <ui:InfoTip Text="按键后显示：选中文字后 4 秒内单独轻按一下右边的键（或选的时候一直按住）才弹出；Ctrl+C、Shift+字母这类组合键不会触发。"/>
+                        <TextBlock Text="呼出按键（含终端）" VerticalAlignment="Center"/>
+                        <ui:InfoTip Text="必须绑定单键或组合键，单纯划选文字不会弹出也不会触碰剪贴板。单键（如 Alt / F8）：用鼠标选中文字后 4 秒内单独轻按弹出；组合键（如 Alt+Q / Ctrl+Shift+Space）：选中后随时直接按下弹出（支持键盘选字与终端）。终端里仅使用安全方式取词，绝不发送 Ctrl+C 中断命令。"/>
+                    </StackPanel>
+                    <ui:KeyCaptureBox x:Name="ShowKeyBox" Grid.Column="1" Mode="SingleOrChord" VerticalAlignment="Center"/>
+                </Grid>
+                <Rectangle Style="{StaticResource RowSep}"/>
+                <StackPanel x:Name="MouseGesturesPanel">
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="鼠标拖动选择文本" VerticalAlignment="Center"/>
+                            <ui:InfoTip x:Name="MouseGesturesTip" Text="仅在呼出按键为单键时生效：先用鼠标选词，4 秒内轻按单键呼出；绑定组合键时随时可直接按下（含键盘选字）。"/>
                         </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ComboBox x:Name="ShowModeCombo" Width="150" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="ShowMode_Changed"/>
-                        <ui:KeyCaptureBox x:Name="ShowKeyBox" Mode="Single" Margin="8,0,0,0"/>
-                    </StackPanel>
-                </Grid>
-                <Rectangle Style="{StaticResource RowSep}"/>
-                <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="快捷呼出（含终端）" VerticalAlignment="Center"/>
-                        <ui:InfoTip Text="在终端、IDE 内置终端或任意程序里选中文字后，按下此组合键直接取词并弹出操作条。终端里使用 Ctrl+Insert / Ctrl+Shift+C 安全取词，不会发送 Ctrl+C 中断命令，也不影响平时复制。"/>
-                    </StackPanel>
-                    <ui:KeyCaptureBox x:Name="TriggerHotkeyBox" Grid.Column="1" Mode="Chord" VerticalAlignment="Center"/>
-                </Grid>
-                <Rectangle Style="{StaticResource RowSep}"/>
-                <Grid Style="{StaticResource Row}">
-                    <TextBlock Text="鼠标拖动选择文本" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="DragSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
-                </Grid>
-                <Rectangle Style="{StaticResource RowSep}"/>
-                <Grid Style="{StaticResource Row}">
-                    <TextBlock Text="双击 / 三击选中" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="DblSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
-                </Grid>
-                <Rectangle Style="{StaticResource RowSep}"/>
-                <Grid Style="{StaticResource Row}">
-                    <TextBlock Text="Shift + 点击扩展选择" VerticalAlignment="Center"/>
-                    <CheckBox x:Name="ShiftSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
-                </Grid>
+                        <CheckBox x:Name="DragSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
+                    </Grid>
+                    <Rectangle Style="{StaticResource RowSep}"/>
+                    <Grid Style="{StaticResource Row}">
+                        <TextBlock Text="双击 / 三击选中" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="DblSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
+                    </Grid>
+                    <Rectangle Style="{StaticResource RowSep}"/>
+                    <Grid Style="{StaticResource Row}">
+                        <TextBlock Text="Shift + 点击扩展选择" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="ShiftSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
+                    </Grid>
+                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -100,16 +90,11 @@
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="读不出文字时模拟 Ctrl+C" VerticalAlignment="Center"/>
-                        <ui:InfoTip Text="大多数程序里 PopBar 能直接读出选中的文字。少数读不出的（自绘界面、部分 Electron 应用），PopBar 会替你按一下 Ctrl+C 把文字复制出来，再把剪贴板还原成原来的内容。"/>
-                        </StackPanel>
-                    <ComboBox x:Name="FallbackCombo" Grid.Column="1" Width="250" VerticalAlignment="Center"
-                              DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="Changed"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="读不出文字时模拟复制" VerticalAlignment="Center"/>
+                        <ui:InfoTip Text="仅在按下呼出按键时触发。大多数程序可直接读出选中的文字；少数读不出的（自绘界面、部分 Electron 应用）会模拟 Ctrl+C 复制后还原剪贴板；终端里改用安全快捷键（Ctrl+Insert 等），绝不发送 Ctrl+C。"/>
+                    </StackPanel>
+                    <CheckBox x:Name="FallbackSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">
@@ -118,14 +103,6 @@
                         <ui:InfoTip Text="启用 Java Access Bridge（同 jabswitch -enable），IntelliJ IDEA 等 Java 程序不用 Ctrl+C 也能取词。对之后启动的 Java 程序生效，已打开的需重启。"/>
                     </StackPanel>
                     <CheckBox x:Name="JavaBridgeSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
-                </Grid>
-                <Rectangle Style="{StaticResource RowSep}"/>
-                <Grid Style="{StaticResource Row}">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="弹出延迟（毫秒）" VerticalAlignment="Center"/>
-                        <ui:InfoTip Text="太小可能取到上一次的选区"/>
-                        </StackPanel>
-                    <TextBox x:Name="DelayBox" Width="90" HorizontalAlignment="Right" VerticalAlignment="Center" TextChanged="Changed"/>
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">

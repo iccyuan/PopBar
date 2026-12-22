@@ -43,10 +43,16 @@ internal sealed class NativeControlCaptureStrategy : ITextCaptureStrategy
         return KindOf(hwnd) switch
         {
             Kind.Scintilla => Scintilla(hwnd, ctx),
-            Kind.Edit => IsPassword(hwnd) ? CaptureAttempt.NoSelection : Edit(hwnd),
-            Kind.RichEdit => IsPassword(hwnd) ? CaptureAttempt.NoSelection : RichEdit(hwnd),
+            Kind.Edit => IsPassword(hwnd) ? MarkPassword(ctx) : Edit(hwnd),
+            Kind.RichEdit => IsPassword(hwnd) ? MarkPassword(ctx) : RichEdit(hwnd),
             _ => CaptureAttempt.Unsupported,
         };
+    }
+
+    private static CaptureAttempt MarkPassword(CaptureContext ctx)
+    {
+        ctx.IsPassword = true;
+        return CaptureAttempt.NoSelection;
     }
 
     private static Kind KindOf(IntPtr hwnd)

@@ -20,7 +20,7 @@
         <Border Style="{StaticResource Card}" Padding="18,14">
             <StackPanel>
                 <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10"
-                           Text="有的程序读不到选中的文字，PopBar 会替你按一下 Ctrl+C 复制出来（之后把剪贴板还原）。如果某个程序里 Ctrl+C 有别的作用、被这样一按会出问题，就把它加到这里。独立终端、IDE 内置终端、远程桌面和虚拟机已自动排除；终端里选好文字后可用「通用 → 快捷呼出」组合键安全取词。"/>
+                           Text="有的程序读不到选中的文字，按下呼出按键时 PopBar 会替你按一下 Ctrl+C 复制出来（之后把剪贴板还原）。如果某个程序里 Ctrl+C 有别的作用、被这样一按会出问题，就把它加到这里。独立终端、IDE 内置终端、远程桌面和虚拟机已自动排除；终端里选好文字后按「通用 → 呼出按键」即可安全取词。"/>
                 <StackPanel x:Name="NoClipList"/>
                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                     <ComboBox x:Name="NoClipPick" Width="320" DisplayMemberPath="Label" SelectedValuePath="Exe" DropDownOpened="ProcessPick_Opened"/>

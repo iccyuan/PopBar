@@ -159,8 +159,7 @@ public sealed class ConfigStore
         }
         if (cfg.ConfigVersion < 6)
         {
-            // config v6: the bar waits for the reveal key by default, and the theme follows the system again.
-            cfg.ShowMode = "key";
+            // config v6: the theme follows the system again (bar always waits for ShowKey).
             cfg.Theme = "system";
             cfg.ConfigVersion = 6;
             migrated = true;
