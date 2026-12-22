@@ -46,6 +46,8 @@ public partial class PopupWindow : Window, IPopupPresenter
     private int? _startX;
     private double _scale = 1;
     private RECT _work;
+    /// <summary>Monotonic token so an earlier entrance animation's completion callback never clears a newer one's cache.</summary>
+    private int _animSeq;
     /// <summary>The bar button whose drop-down is open, if any.</summary>
     private Button? _menuAnchor;
     /// <summary>Whether the open drop-down hangs above the bar (only when there is no room below it).</summary>
@@ -122,16 +124,18 @@ public partial class PopupWindow : Window, IPopupPresenter
         Glass.Background = ThemeManager.BlurOpacity >= 100 ? null : FrostedGlass.Brush(px + m, py + m, w - 2 * m, h - 2 * m);
         ApplyTint(Glass.Background != null);
 
-        Root.Opacity = 0;
+        // Clear any HoldEnd animation from the previous show before setting initial values so frame 0 never flashes at opacity 1.
+        PrepareEntrance(above);
         if (!IsVisible) Show();
         SetWindowPos(_hwnd, HWND_TOPMOST, px, py, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         _visible = true;
         Shown?.Invoke(new RECT { Left = px + m, Top = py + m, Right = px + w - m, Bottom = py + h - m });
 
-        // If the window hopped to a monitor with a different DPI, WPF re-lays out; re-apply the final rect once.
+        // If the window hopped to a monitor with a different DPI, WPF re-lays out; re-apply the final rect once, then animate.
+        int animSeq = ++_animSeq;
         Dispatcher.InvokeAsync(() =>
         {
-            if (!_visible) return;
+            if (!_visible || animSeq != _animSeq) return;
             int w2 = (int)Math.Ceiling(Root.DesiredSize.Width * scale);
             int h2 = (int)Math.Ceiling(Root.DesiredSize.Height * scale);
             if (w2 != w || h2 != h)
@@ -141,8 +145,8 @@ public partial class PopupWindow : Window, IPopupPresenter
                 SetWindowPos(_hwnd, HWND_TOPMOST, px2, py2, w2, h2, SWP_NOACTIVATE | SWP_SHOWWINDOW);
                 Shown?.Invoke(new RECT { Left = px2 + m, Top = py2 + m, Right = px2 + w2 - m, Bottom = py2 + h2 - m });
             }
-            Animate(above);
-        }, DispatcherPriority.Loaded);
+            Animate(above, animSeq);
+        }, DispatcherPriority.Render);
     }
 
     /// <summary>Window left (px) for a window <paramref name="w"/> wide including the shadow margin <paramref name="m"/>.</summary>
@@ -190,27 +194,65 @@ public partial class PopupWindow : Window, IPopupPresenter
         return Root.DesiredSize;
     }
 
-    private void Animate(bool above)
+    private const double EntranceSlideDip = 8;
+    private const double EntranceScale = 0.95;
+
+    private void PrepareEntrance(bool above)
     {
-        // Short and subtle: a 90ms fade with a 3px rise. No zoom - scaling text made the entrance look wobbly.
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        Root.BeginAnimation(OpacityProperty, null);
+        Slide.BeginAnimation(TranslateTransform.YProperty, null);
+        Zoom.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        Zoom.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         Root.RenderTransformOrigin = new Point(0.5, above ? 1 : 0);
-        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(90)) { EasingFunction = ease };
-        var slide = new DoubleAnimation(above ? 3 : -3, 0, TimeSpan.FromMilliseconds(110)) { EasingFunction = ease };
-        Zoom.ScaleX = 1; Zoom.ScaleY = 1;
+        Root.Opacity = 0;
+        Slide.Y = above ? EntranceSlideDip : -EntranceSlideDip;
+        Zoom.ScaleX = EntranceScale;
+        Zoom.ScaleY = EntranceScale;
+    }
+
+    private static DoubleAnimation SmoothAnim(double from, double to, int ms, IEasingFunction ease)
+    {
+        var a = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease };
+        Timeline.SetDesiredFrameRate(a, 120); // avoid WPF's default 60fps cap on high-refresh monitors
+        return a;
+    }
+
+    private void Animate(bool above, int animSeq)
+    {
+        // Cache the bar at its physical DPI during the short transition so DropShadowEffect and scaled ClearType text
+        // animate as a single GPU texture with zero wobble or frame drops, then drop the cache for pixel-crisp text.
+        Root.CacheMode = new BitmapCache { RenderAtScale = Math.Max(1.0, _scale), SnapsToDevicePixels = false };
+        Root.RenderTransformOrigin = new Point(0.5, above ? 1 : 0);
+
+        var fadeEase = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var motionEase = new QuarticEase { EasingMode = EasingMode.EaseOut };
+        var fade = SmoothAnim(0, 1, 160, fadeEase);
+        var slide = SmoothAnim(above ? EntranceSlideDip : -EntranceSlideDip, 0, 200, motionEase);
+        var scaleX = SmoothAnim(EntranceScale, 1, 190, motionEase);
+        var scaleY = SmoothAnim(EntranceScale, 1, 190, motionEase);
+
+        slide.Completed += (_, _) =>
+        {
+            if (animSeq == _animSeq) Root.CacheMode = null;
+        };
+
         Root.BeginAnimation(OpacityProperty, fade);
         Slide.BeginAnimation(TranslateTransform.YProperty, slide);
+        Zoom.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+        Zoom.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
     }
 
     public void HideNow()
     {
         if (!_visible) return;
         _visible = false;
+        _animSeq++;
         CloseMenu();
         Root.BeginAnimation(OpacityProperty, null);
         Slide.BeginAnimation(TranslateTransform.YProperty, null);
         Zoom.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         Zoom.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        Root.CacheMode = null;
         Root.Opacity = 0;
         ShowWindow(_hwnd, SW_HIDE);
         Hidden?.Invoke();
@@ -345,9 +387,10 @@ public partial class PopupWindow : Window, IPopupPresenter
         if (left + menuW > barW) left = Math.Max(0, barW - menuW);
         MenuBox.Margin = _menuAbove ? new Thickness(left, 0, 0, MenuGap) : new Thickness(left, MenuGap, 0, 0);
         Relayout();
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        MenuBox.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(100)) { EasingFunction = ease });
-        MenuSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(_menuAbove ? 4 : -4, 0, TimeSpan.FromMilliseconds(120)) { EasingFunction = ease });
+        var fadeEase = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var slideEase = new QuarticEase { EasingMode = EasingMode.EaseOut };
+        MenuBox.BeginAnimation(OpacityProperty, SmoothAnim(0, 1, 130, fadeEase));
+        MenuSlide.BeginAnimation(TranslateTransform.YProperty, SmoothAnim(_menuAbove ? 6 : -6, 0, 160, slideEase));
     }
 
     /// <summary>DIP between the bar and its drop-down.</summary>
