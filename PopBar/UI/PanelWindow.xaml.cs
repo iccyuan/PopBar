@@ -99,17 +99,122 @@ public partial class PanelWindow : Window, IPanel
     private const double TextGap = 8;
     /// <summary>Room (DIP) kept clear below the mouse point when no text area is known: the cursor arrow and the line under it.</summary>
     private const double PointClearance = 18;
-    /// <summary>The panel's chrome (DIP) besides the body: title, footer, padding. With the body's cap, how tall a panel gets.</summary>
-    private const double ChromeHeight = 140;
+    /// <summary>Minimum body height (DIP) that still reads comfortably on one side of the selection before falling back to overlapping it.</summary>
+    private const double MinComfortBodyHeight = 140;
+    /// <summary>Extra footer height (DIP) reserved when buttons have not been added yet (plugins call AddButton right after ShowPanelAsync).</summary>
+    private const double ExpectedFooterHeight = 54;
 
     /// <summary>Placed above the text: the card grows upwards from <see cref="_cardBottom"/> (physical px) instead of down over it.</summary>
     private bool _growUp;
     private int _cardBottom;
+    /// <summary>Effective max body height (DIP) clamped to the available screen height so the card never fights the work-area edges.</summary>
+    private double _effectiveMaxBody;
+
+    internal readonly record struct PlacementPlan(
+        bool GrowUp,
+        int WindowX,
+        int WindowY,
+        int CardBottom,
+        double ReserveRootMinHeightDip,
+        double EffectiveMaxBodyHeightDip);
+
+    /// <summary>
+    /// Computes the panel's initial position, growth direction, up-front transparent room reservation and clamped body
+    /// height cap so streaming / expanding never pushes the window past the work-area edge and bounces it back.
+    /// </summary>
+    internal static PlacementPlan PlanPlacement(
+        RECT work, double scale, int marginPx,
+        int cardWidthPx, int initialCardHeightPx, int chromeHeightPx,
+        double requestedMaxBodyHeightDip, double minBodyHeightDip,
+        int anchorX, int anchorY, ScreenRect? avoid, int bodyMarginLeftPx)
+    {
+        int Px(double dip) => (int)Math.Round(dip * scale);
+        int gap = Px(TextGap);
+
+        int clearTop, clearBottom, cardLeft;
+        if (avoid is { } a)
+        {
+            clearTop = Math.Min(a.Top, anchorY);
+            clearBottom = Math.Max(a.Bottom, anchorY + Px(PointClearance));
+            cardLeft = a.Left - bodyMarginLeftPx;
+        }
+        else
+        {
+            clearTop = anchorY - Px(PointClearance);
+            clearBottom = anchorY + Px(PointClearance);
+            cardLeft = anchorX - cardWidthPx / 2;
+        }
+
+        int workCardMaxPx = Math.Max(initialCardHeightPx, work.Height - 2 * marginPx);
+        int fullPx = Math.Min(workCardMaxPx, Math.Max(initialCardHeightPx, chromeHeightPx + Px(requestedMaxBodyHeightDip)));
+        int comfortBodyPx = Px(Math.Min(requestedMaxBodyHeightDip, Math.Max(minBodyHeightDip, MinComfortBodyHeight)));
+        int comfortPx = Math.Min(fullPx, Math.Max(initialCardHeightPx, chromeHeightPx + comfortBodyPx));
+
+        int belowPx = Math.Max(0, work.Bottom - (clearBottom + gap));
+        int abovePx = Math.Max(0, (clearTop - gap) - work.Top);
+
+        bool growUp;
+        int cardTop;
+        int cardBottom;
+        int slotPx;
+
+        if (belowPx >= fullPx)
+        {
+            growUp = false;
+            cardTop = clearBottom + gap;
+            slotPx = fullPx;
+            cardBottom = cardTop + slotPx;
+        }
+        else if (abovePx >= fullPx)
+        {
+            growUp = true;
+            cardBottom = clearTop - gap;
+            slotPx = fullPx;
+            cardTop = cardBottom - slotPx;
+        }
+        else if (Math.Max(belowPx, abovePx) >= comfortPx)
+        {
+            // Neither side fits the full cap, but the roomier side fits comfortably: keep clear of the selection
+            // and cap the body height to that side so the card scrolls internally instead of hitting the screen edge.
+            growUp = abovePx > belowPx;
+            if (growUp)
+            {
+                cardBottom = clearTop - gap;
+                slotPx = Math.Min(fullPx, abovePx);
+                cardTop = cardBottom - slotPx;
+            }
+            else
+            {
+                cardTop = clearBottom + gap;
+                slotPx = Math.Min(fullPx, belowPx);
+                cardBottom = cardTop + slotPx;
+            }
+        }
+        else
+        {
+            // Selection spans too much of the screen for either side: grow downwards from a safe Y that already fits
+            // the whole expanded card inside the work area, avoiding per-frame bottom-edge bouncing.
+            growUp = false;
+            slotPx = fullPx;
+            cardTop = Math.Clamp(clearBottom + gap, work.Top, Math.Max(work.Top, work.Bottom - slotPx));
+            cardBottom = cardTop + slotPx;
+        }
+
+        double effectiveMaxBody = Math.Clamp((slotPx - chromeHeightPx) / scale, minBodyHeightDip, requestedMaxBodyHeightDip);
+        // Reserve the slot up-front as transparent space inside Root so the HWND neither resizes nor jumps during growth.
+        double reserveDip = slotPx / scale;
+        int windowX = Math.Clamp(cardLeft - marginPx, work.Left - marginPx, Math.Max(work.Left - marginPx, work.Right - cardWidthPx - marginPx));
+        int windowY = growUp
+            ? Math.Max(work.Top - marginPx, cardBottom - slotPx - marginPx)
+            : Math.Clamp(cardTop - marginPx, work.Top - marginPx, Math.Max(work.Top - marginPx, work.Bottom - slotPx - marginPx));
+
+        return new PlacementPlan(growUp, windowX, windowY, cardBottom, reserveDip, effectiveMaxBody);
+    }
 
     /// <summary>
     /// Show the panel near the anchor point (physical pixels) without covering <paramref name="avoid"/>, the selected
     /// text: below it, lined up with its left edge, when a full-grown panel fits there; else above it, growing upwards;
-    /// else on the roomier side. Without an area, the panel is centred under the point. Stays inside the work area.
+    /// else on the roomier side with body height capped to fit cleanly inside the work area.
     /// </summary>
     public void ShowAt(int anchorX, int anchorY, ScreenRect? avoid = null)
     {
@@ -117,49 +222,48 @@ public partial class PanelWindow : Window, IPanel
         double scale = dpi / 96.0;
         int Px(double dip) => (int)Math.Round(dip * scale);
         int m = Px(Root.Margin.Left);
-        // Measure first so the initial placement is right (DesiredSize includes the shadow margin).
+        // Measure first so the initial placement and chrome height are exact (DesiredSize includes the shadow margin).
         Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         int w = (int)Math.Ceiling(Width * scale);
         int cardW = w - 2 * m;
-        int cardH = (int)Math.Ceiling(Math.Max(DesiredSize.Height, 180) * scale) - 2 * m;
-        int full = Math.Max(cardH, Px(_opt.MaxBodyHeight + ChromeHeight));   // how tall it may get as text streams in
+        double measuredCardDip = Math.Max(DesiredSize.Height - 2 * Root.Margin.Left, 120);
+        int cardH = (int)Math.Ceiling(measuredCardDip * scale);
 
-        // what to keep clear, and where the panel's text column should start
-        int clearTop, clearBottom, cardLeft;
-        if (avoid is { } a)
-        {
-            clearTop = Math.Min(a.Top, anchorY);
-            clearBottom = Math.Max(a.Bottom, anchorY + Px(PointClearance));   // nor the cursor arrow
-            cardLeft = a.Left - Px(Body.Margin.Left);                           // the text column starts where the selection does
-        }
-        else
-        {
-            clearTop = anchorY - Px(PointClearance);
-            clearBottom = anchorY + Px(PointClearance);
-            cardLeft = anchorX - cardW / 2;
-        }
-        int gap = Px(TextGap);
-        int below = work.Bottom - (clearBottom + gap), above = clearTop - gap - work.Top;
-        _growUp = below < full && (above >= full || above > below);
+        double bodyInitialDip = TextArea.Visibility == Visibility.Visible ? Math.Max(TextArea.DesiredSize.Height, _view.MinHeight) : 0;
+        double footerExtraDip = Footer.Visibility == Visibility.Visible && FooterButtons.Children.Count == 0
+            ? Math.Max(0, ExpectedFooterHeight - Footer.DesiredSize.Height)
+            : 0;
+        double chromeDip = Math.Max(0, measuredCardDip - bodyInitialDip) + footerExtraDip;
+        int chromePx = (int)Math.Ceiling(chromeDip * scale);
 
-        int cardTop = _growUp ? clearTop - gap - cardH : clearBottom + gap;
-        _cardBottom = clearTop - gap;
-        if (_growUp) Card.VerticalAlignment = VerticalAlignment.Bottom;   // spare room goes above it, see NeedRoom
-        int x = Math.Clamp(cardLeft - m, work.Left - m, Math.Max(work.Left - m, work.Right - cardW - m));
-        int y = Math.Clamp(cardTop - m, work.Top - m, Math.Max(work.Top - m, work.Bottom - cardH - m));
+        var plan = PlanPlacement(
+            work, scale, m, cardW, cardH, chromePx,
+            _opt.MaxBodyHeight, _view.MinHeight,
+            anchorX, anchorY, avoid, Px(Body.Margin.Left));
+
+        _growUp = plan.GrowUp;
+        _cardBottom = plan.CardBottom;
+        _effectiveMaxBody = plan.EffectiveMaxBodyHeightDip;
+        if (!_opt.Bare && TextArea.Visibility == Visibility.Visible)
+            _view.MaxHeight = _effectiveMaxBody;
+        if (_growUp) Card.VerticalAlignment = VerticalAlignment.Bottom;
+        // Reserve transparent room before Show() so the HWND size and top edge stay rock-steady as content streams in.
+        if (TextArea.Visibility == Visibility.Visible && plan.ReserveRootMinHeightDip > measuredCardDip)
+            Root.MinHeight = plan.ReserveRootMinHeightDip;
+
         _scale = scale;
         _work = work;
         CaptureMonitorGlass(work);
-        Left = x / scale; Top = y / scale; // DIP relative to the primary monitor; corrected below with SetWindowPos
+        Left = plan.WindowX / scale; Top = plan.WindowY / scale; // DIP relative to the primary monitor; corrected below with SetWindowPos
         Show();
-        SetWindowPos(_hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+        SetWindowPos(_hwnd, HWND_TOPMOST, plan.WindowX, plan.WindowY, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
         KeepOnScreen();   // the first layout ran before the move: settle the card against its real size now
         UpdateGlassViewbox();
         Activate();
         LocationChanged += (_, _) => UpdateGlassViewbox();
         Glass.SizeChanged += (_, _) => UpdateGlassViewbox();
         SizeChanged += (_, _) => KeepOnScreen();
-        Card.SizeChanged += (_, _) => KeepOnScreen();   // a card growing upwards inside spare room moves without the window resizing
+        Card.SizeChanged += (_, _) => KeepOnScreen();
         LayoutUpdated += (_, _) => MeasureCard();       // for ContainsScreenPoint, called from the mouse hook's thread
     }
 
@@ -206,6 +310,7 @@ public partial class PanelWindow : Window, IPanel
         SourceExpandBtn.ToolTip = _sourceExpanded ? "收起" : "显示全部";
         SourceExpandBtn.Tag = _sourceExpanded ? "chevrons-up" : "chevrons-down";
         ApplySource();
+        ClampBodyHeightToWorkArea();
     }
 
     /// <summary>Keep as many characters as fit in <paramref name="maxHeight"/> at <paramref name="width"/>: 60% from the start, 40% from the end.</summary>
@@ -250,22 +355,38 @@ public partial class PanelWindow : Window, IPanel
     /// <summary>Extra transparent room reserved at a time, so the window is resized once per few lines, not per frame.</summary>
     private const double RoomStep = 120;
 
+    /// <summary>Keep the body's MaxHeight within the work area whenever chrome (source box / thinking block) expands.</summary>
+    private void ClampBodyHeightToWorkArea()
+    {
+        if (_closed || _opt.Bare || _work.Bottom == 0 || TextArea.Visibility != Visibility.Visible) return;
+        double workCardMaxDip = (_work.Height / _scale) - 2 * Root.Margin.Left;
+        double nonBodyDip = Math.Max(0, Card.ActualHeight - TextArea.ActualHeight);
+        double maxAllowed = Math.Clamp(workCardMaxDip - nonBodyDip, _view.MinHeight, _opt.MaxBodyHeight);
+        double cap = _effectiveMaxBody > 0 ? Math.Min(_effectiveMaxBody, maxAllowed) : maxAllowed;
+        if (_sourceExpanded || ThinkBody.Visibility == Visibility.Visible) cap = maxAllowed;
+        if (Math.Abs(_view.MaxHeight - cap) > 1) _view.MaxHeight = cap;
+    }
+
     /// <summary>
     /// The card is about to grow by <paramref name="more"/>: make sure the window already has room for it - below the
-    /// card, or above it for a panel that grows upwards.
+    /// card, or above it for a panel that grows upwards, without ever exceeding the work area height.
     /// </summary>
     private void NeedRoom(double more)
     {
         double need = Card.ActualHeight + more;
         if (_closed || need <= Root.MinHeight) return;
-        // the spare room never reaches past the work area: it would only push the window around for nothing
-        double avail = double.PositiveInfinity;
+        double workMaxDip = _work.Bottom != 0 ? (_work.Height / _scale) - 2 * Root.Margin.Left : double.PositiveInfinity;
+        double avail = workMaxDip;
         if (_hwnd != IntPtr.Zero && _work.Bottom != 0 && GetWindowRect(_hwnd, out var r))
         {
             var card = CardRect(r);
-            avail = (_growUp ? card.Bottom - _work.Top : _work.Bottom - card.Top) / _scale;
+            avail = Math.Min(workMaxDip, (_growUp ? card.Bottom - _work.Top : _work.Bottom - card.Top) / _scale);
         }
-        Root.MinHeight = Math.Max(need, Math.Min(need + RoomStep, avail));
+        double target = Math.Min(workMaxDip, Math.Max(need, Math.Min(need + RoomStep, avail)));
+        if (target <= Root.MinHeight + 0.5) return;
+        Root.MinHeight = target;
+        // For an upward-growing panel, settle layout & window Y in the same UI frame so Card never drops for one frame.
+        if (_growUp) { UpdateLayout(); KeepOnScreen(); }
     }
 
     /// <summary>
@@ -318,6 +439,9 @@ public partial class PanelWindow : Window, IPanel
         if (card.Top + dy < _work.Top) dy = _work.Top - card.Top;
         if (card.Right > _work.Right) dx = _work.Right - card.Right;
         if (card.Left + dx < _work.Left) dx = _work.Left - card.Left;
+        // Ignore 1px DPI rounding jitter when the card is already inside the work area.
+        bool inside = card.Top >= _work.Top && card.Bottom <= _work.Bottom && card.Left >= _work.Left && card.Right <= _work.Right;
+        if (inside && Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1) return;
         if (dx == 0 && dy == 0) return;
         SetWindowPos(_hwnd, IntPtr.Zero, r.Left + dx, r.Top + dy, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
     }
@@ -455,6 +579,7 @@ public partial class PanelWindow : Window, IPanel
         ThinkBody.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         ThinkChevron.Icon = open ? "chevron-down" : "chevron-right";
         ThinkToggle.ToolTip = open ? "收起思考过程" : "展开思考过程";
+        ClampBodyHeightToWorkArea();
     }
 
     private void ThinkToggle_Click(object sender, RoutedEventArgs e)

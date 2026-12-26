@@ -43,7 +43,7 @@ internal sealed class StreamReveal
     private double _credit;
     private TimeSpan _last, _lastPiece;
     private long _holdUntil;
-    private bool _running, _follow = true;
+    private bool _running, _follow = true, _scrollBarOn;
     private double _lastOffset;
     private double _velocity;
     /// <summary>Text height of everything received (shown + pending), measured when text arrives; NaN = not known.</summary>
@@ -121,10 +121,13 @@ internal sealed class StreamReveal
     {
         double width = _box.ViewportWidth > 0 ? _box.ViewportWidth : _box.ActualWidth - _box.Padding.Left - _box.Padding.Right;
         if (width <= 0) return double.NaN;
-        var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+        double Measure(double w) => new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(_box.FontFamily, _box.FontStyle, _box.FontWeight, _box.FontStretch), _box.FontSize, Brushes.Black,
-            VisualTreeHelper.GetDpi(_box).PixelsPerDip) { MaxTextWidth = width };
-        return ft.Height;
+            VisualTreeHelper.GetDpi(_box).PixelsPerDip) { MaxTextWidth = Math.Max(1, w) }.Height;
+        double h = Measure(width);
+        // Once text exceeds MaxHeight, PBodyScroll adds 12 DIP right padding for the scrollbar; re-measure narrower so height doesn't jump at the end.
+        if (h > _box.MaxHeight && !_scrollBarOn && width > 24) h = Measure(width - 12);
+        return h;
     }
 
     private void Start()
@@ -134,6 +137,8 @@ internal sealed class StreamReveal
         _last = TimeSpan.Zero;
         _velocity = 0;
         _lastOffset = _box.VerticalOffset;
+        _scrollBarOn = _box.ExtentHeight + _box.Padding.Top + _box.Padding.Bottom > _box.MaxHeight + 2;
+        ScrollViewer.SetVerticalScrollBarVisibility(_box, _scrollBarOn ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden);
         _host.Height = _host.ActualHeight;   // open from where it is (0 while it was hidden)
         CompositionTarget.Rendering += Tick;
     }
@@ -144,6 +149,7 @@ internal sealed class StreamReveal
         _running = false;
         _credit = 0;
         _predicted = double.NaN;
+        _scrollBarOn = false;
         CompositionTarget.Rendering -= Tick;
         _host.Height = double.NaN;
         ScrollViewer.SetVerticalScrollBarVisibility(_box, ScrollBarVisibility.Auto);
@@ -223,8 +229,17 @@ internal sealed class StreamReveal
             double content = _pending.Length > 0 && !double.IsNaN(_predicted) ? Math.Max(shownHeight, _predicted + pad) : shownHeight;
             double target = Math.Clamp(content, _box.MinHeight, _box.MaxHeight) + _box.Margin.Top + _box.Margin.Bottom + extra;
             double h = double.IsNaN(_host.Height) ? _host.ActualHeight : _host.Height;
-            // while the holder is still catching up the text overflows it for a moment: no scroll bar flashing for that
-            ScrollViewer.SetVerticalScrollBarVisibility(_box, shownHeight > _box.MaxHeight ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden);
+            // Hysteresis prevents PBodyScroll's 12 DIP scrollbar padding from toggling back and forth around MaxHeight.
+            if (!_scrollBarOn && shownHeight > _box.MaxHeight + 2)
+            {
+                _scrollBarOn = true;
+                ScrollViewer.SetVerticalScrollBarVisibility(_box, ScrollBarVisibility.Auto);
+            }
+            else if (_scrollBarOn && shownHeight < _box.MaxHeight - 2)
+            {
+                _scrollBarOn = false;
+                ScrollViewer.SetVerticalScrollBarVisibility(_box, ScrollBarVisibility.Hidden);
+            }
             if (target > h) _needRoom?.Invoke(target - h);
             if (Math.Abs(target - h) > 0.5 || Math.Abs(_velocity) > 4)
             {
