@@ -233,7 +233,17 @@ public partial class PopupWindow : Window, IPopupPresenter
 
         slide.Completed += (_, _) =>
         {
-            if (animSeq == _animSeq) Root.CacheMode = null;
+            if (animSeq != _animSeq) return;
+            // Release all HoldEnd animation clocks and the bitmap cache so WPF renders crisp pixel-aligned ClearType text.
+            Root.BeginAnimation(OpacityProperty, null);
+            Slide.BeginAnimation(TranslateTransform.YProperty, null);
+            Zoom.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            Zoom.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            Root.Opacity = 1;
+            Slide.Y = 0;
+            Zoom.ScaleX = 1;
+            Zoom.ScaleY = 1;
+            Root.CacheMode = null;
         };
 
         Root.BeginAnimation(OpacityProperty, fade);
@@ -389,8 +399,18 @@ public partial class PopupWindow : Window, IPopupPresenter
         Relayout();
         var fadeEase = new CubicEase { EasingMode = EasingMode.EaseOut };
         var slideEase = new QuarticEase { EasingMode = EasingMode.EaseOut };
-        MenuBox.BeginAnimation(OpacityProperty, SmoothAnim(0, 1, 130, fadeEase));
-        MenuSlide.BeginAnimation(TranslateTransform.YProperty, SmoothAnim(_menuAbove ? 6 : -6, 0, 160, slideEase));
+        var menuFade = SmoothAnim(0, 1, 130, fadeEase);
+        var menuSlide = SmoothAnim(_menuAbove ? 6 : -6, 0, 160, slideEase);
+        menuSlide.Completed += (_, _) =>
+        {
+            if (_menuAnchor == null) return;
+            MenuBox.BeginAnimation(OpacityProperty, null);
+            MenuSlide.BeginAnimation(TranslateTransform.YProperty, null);
+            MenuBox.Opacity = 1;
+            MenuSlide.Y = 0;
+        };
+        MenuBox.BeginAnimation(OpacityProperty, menuFade);
+        MenuSlide.BeginAnimation(TranslateTransform.YProperty, menuSlide);
     }
 
     /// <summary>DIP between the bar and its drop-down.</summary>

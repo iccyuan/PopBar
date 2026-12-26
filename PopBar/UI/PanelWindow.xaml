@@ -7,7 +7,7 @@
         Topmost="True" ShowInTaskbar="False" ShowActivated="True"
         ResizeMode="NoResize" SizeToContent="Height" Width="440"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Animated"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Fixed"
         FontFamily="Microsoft YaHei UI, Segoe UI">
     <Window.Resources>
         <SolidColorBrush x:Key="PBg" Color="#CCFFFFFF"/>
@@ -81,7 +81,7 @@
             </Border.Effect>
         </Border>
         <Border x:Name="Glass" CornerRadius="12"/>
-    <Border x:Name="Shell" Background="{DynamicResource PBg}" CornerRadius="12">
+    <Border x:Name="Shell" Background="{DynamicResource PBg}" CornerRadius="12" RenderOptions.ClearTypeHint="Enabled">
       <Grid x:Name="ShellBody">
         <!-- busy indicator: a thin line hugging the top edge, clipped to the frame's rounded corners so it bends with them;
              faint track with a gradient "comet" sweeping across (animated from code) -->
