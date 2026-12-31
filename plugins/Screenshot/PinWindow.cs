@@ -54,6 +54,11 @@ internal sealed class PinWindow : Window
         Topmost = true;
         ShowInTaskbar = false;
         UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
+        if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) FontFamily = uiFont;
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         Title = "PopBar Pin";
         SizeToContent = SizeToContent.WidthAndHeight;
 
@@ -67,6 +72,7 @@ internal sealed class PinWindow : Window
         _shadow.Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Direction = 270, Opacity = 0.32 };
         _ring.BorderBrush = (Brush?)Application.Current?.TryFindResource("AccentBrush") ?? Brushes.DodgerBlue;
         _zoomTag.Child = _zoomText;
+        RenderOptions.SetClearTypeHint(_zoomTag, ClearTypeHint.Enabled);
 
         _stage.Margin = new Thickness(Shadow);
         _body.Children.Add(_shadow);

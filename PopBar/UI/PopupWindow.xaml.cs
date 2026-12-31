@@ -276,7 +276,7 @@ public partial class PopupWindow : Window, IPopupPresenter
         if (theme == _theme && !force) return;
         _theme = theme;
         bool light = theme == "light";
-        SetBrush("BarFgBrush", light ? "#1F2937" : "#F1F3F7");
+        SetBrush("BarFgBrush", light ? "#0F172A" : "#F3F4F6");
         SetBrush("BarHoverBrush", light ? "#18000000" : "#2EFFFFFF");
         SetBrush("BarPressedBrush", light ? "#26000000" : "#45FFFFFF");
         SetBrush("BarSepBrush", light ? "#24000000" : "#30FFFFFF");
@@ -466,8 +466,8 @@ public partial class PopupWindow : Window, IPopupPresenter
         }
         content.Children.Add(new TextBlock
         {
-            Text = label, Foreground = fg, FontSize = 13,
-            FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
+            Text = label, Foreground = fg, FontSize = 14, FontWeight = FontWeights.Medium,
+            FontFamily = (FontFamily)FindResource("UiFont"),
             Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
         });
         var btn = new Button { Style = (Style)Resources["MenuButton"], Content = content };
@@ -521,9 +521,9 @@ public partial class PopupWindow : Window, IPopupPresenter
         {
             content.Children.Add(new TextBlock
             {
-                Text = label, Foreground = fg, FontSize = 13,
-                FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
-                Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                Text = label, Foreground = fg, FontSize = 14, FontWeight = FontWeights.Medium,
+                FontFamily = (FontFamily)FindResource("UiFont"),
+                Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
             });
         }
         if (more)

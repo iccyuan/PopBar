@@ -7,8 +7,8 @@
         Topmost="True" ShowInTaskbar="False" ShowActivated="True"
         ResizeMode="NoResize" SizeToContent="Height" Width="440"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Fixed"
-        FontFamily="Microsoft YaHei UI, Segoe UI">
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed"
+        FontFamily="{StaticResource UiFont}">
     <Window.Resources>
         <SolidColorBrush x:Key="PBg" Color="#CCFFFFFF"/>
         <SolidColorBrush x:Key="PBorder" Color="#22000000"/>
@@ -134,10 +134,10 @@
                 </Grid.ColumnDefinitions>
                 <ui:IconImage x:Name="TitleIcon" Size="17" Brush="{DynamicResource PAccent}" Margin="16,0,8,0" VerticalAlignment="Center"/>
                 <DockPanel Grid.Column="1" VerticalAlignment="Center" LastChildFill="False">
-                    <TextBlock x:Name="TitleText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource PFg}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="TitleText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource PFg}" TextTrimming="CharacterEllipsis"/>
                     <!-- who produced the result (translation provider, model...) -->
                     <Border x:Name="BadgeBox" DockPanel.Dock="Left" Margin="8,0,0,0" Padding="8,1,8,2" CornerRadius="9" Background="{DynamicResource PSource}" VerticalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock x:Name="BadgeText" FontSize="11.5" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxWidth="180"/>
+                        <TextBlock x:Name="BadgeText" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxWidth="180"/>
                     </Border>
                 </DockPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,10,0">
@@ -156,7 +156,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                 <StackPanel x:Name="FooterButtons" Grid.Column="1" Orientation="Horizontal"/>
             </Grid>
 
@@ -165,8 +165,8 @@
                 <!-- source text: three lines with an ellipsis by default; 「显示全部」 appears only when it was cut -->
                 <Border x:Name="SourceBox" CornerRadius="8" Background="{DynamicResource PSource}" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
                     <Grid>
-                        <ScrollViewer x:Name="SourceScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Style="{StaticResource PBodyScroll}">
-                            <TextBlock x:Name="SourceText" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxHeight="52" TextWrapping="Wrap"/>
+                        <ScrollViewer x:Name="SourceScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Style="{StaticResource PBodyScroll}" RenderOptions.ClearTypeHint="Enabled">
+                            <TextBlock x:Name="SourceText" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxHeight="52" TextWrapping="Wrap" RenderOptions.ClearTypeHint="Enabled"/>
                         </ScrollViewer>
                         <!-- icon-only toggle in the corner, over the text's reserved right margin: double chevron, plain until hovered -->
                         <Button x:Name="SourceExpandBtn" Visibility="Collapsed" Click="SourceExpand_Click" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-3"
@@ -208,57 +208,91 @@
                             <ui:IconImage x:Name="ThinkChevron" Icon="chevron-down" Size="13" Brush="{DynamicResource PMuted}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Border x:Name="ThinkBody" ClipToBounds="True" BorderBrush="{DynamicResource PSource}" BorderThickness="2,0,0,0" Padding="10,0,0,0" Margin="1,4,0,0">
+                    <Border x:Name="ThinkBody" ClipToBounds="False" BorderBrush="{DynamicResource PSource}" BorderThickness="2,0,0,0" Padding="10,0,0,0" Margin="1,4,0,0" RenderOptions.ClearTypeHint="Enabled">
                         <RichTextBox x:Name="ThinkText" MaxHeight="160" FontSize="12" Background="Transparent" BorderThickness="0" Padding="0"
                                      Foreground="{DynamicResource PMuted}" SelectionBrush="{DynamicResource PAccent}" IsReadOnly="True"
-                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <RichTextBox.Template>
-                                <ControlTemplate TargetType="RichTextBox">
-                                    <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Style="{StaticResource PBodyScroll}"/>
-                                </ControlTemplate>
-                            </RichTextBox.Template>
+                                     VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" RenderOptions.ClearTypeHint="Enabled">
+                            <RichTextBox.Style>
+                                <Style TargetType="RichTextBox">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="RichTextBox">
+                                                <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Style="{StaticResource PBodyScroll}" RenderOptions.ClearTypeHint="Enabled"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="VerticalScrollBarVisibility" Value="Hidden">
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="RichTextBox">
+                                                        <Border x:Name="PART_ContentHost" Background="Transparent" RenderOptions.ClearTypeHint="Enabled"/>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </RichTextBox.Style>
                         </RichTextBox>
                     </Border>
                 </StackPanel>
-                <Grid x:Name="TextArea" ClipToBounds="True">
-                    <TextBox x:Name="ResultBox" MinHeight="60" MaxHeight="420" FontSize="13.5"
+                <Grid x:Name="TextArea" ClipToBounds="False" RenderOptions.ClearTypeHint="Enabled">
+                    <TextBox x:Name="ResultBox" MinHeight="60" MaxHeight="420" FontSize="14"
                              Background="Transparent" BorderThickness="0" Padding="0" Foreground="{DynamicResource PFg}"
                              CaretBrush="{DynamicResource PFg}" SelectionBrush="{DynamicResource PAccent}"
                              TextWrapping="Wrap" AcceptsReturn="True" IsReadOnly="True" IsReadOnlyCaretVisible="True"
-                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" TextChanged="ResultBox_TextChanged">
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" TextChanged="ResultBox_TextChanged" RenderOptions.ClearTypeHint="Enabled">
                         <TextBox.Style>
                             <Style TargetType="TextBox">
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="TextBox">
-                                            <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Style="{StaticResource PBodyScroll}"/>
+                                            <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Style="{StaticResource PBodyScroll}" RenderOptions.ClearTypeHint="Enabled"/>
                                         </ControlTemplate>
                                     </Setter.Value>
                                 </Setter>
                             </Style>
                         </TextBox.Style>
                     </TextBox>
-                    <!-- read-only panels: the same look, but streamed text fades in piece by piece -->
-                    <RichTextBox x:Name="StreamBox" Visibility="Collapsed" MinHeight="60" MaxHeight="420" FontSize="13.5"
+                    <!-- read-only panels: unclipped Border host while <= MaxHeight so ClearType works on layered frosted glass; switches to ScrollViewer only when overflowing -->
+                    <RichTextBox x:Name="StreamBox" Visibility="Collapsed" MinHeight="60" MaxHeight="420" FontSize="14"
                                  Background="Transparent" BorderThickness="0" Padding="0" Foreground="{DynamicResource PFg}"
                                  CaretBrush="{DynamicResource PFg}" SelectionBrush="{DynamicResource PAccent}" IsReadOnly="True" IsReadOnlyCaretVisible="True"
-                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <RichTextBox.Template>
-                            <ControlTemplate TargetType="RichTextBox">
-                                <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Style="{StaticResource PBodyScroll}"/>
-                            </ControlTemplate>
-                        </RichTextBox.Template>
+                                 VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" RenderOptions.ClearTypeHint="Enabled">
+                        <RichTextBox.Style>
+                            <Style TargetType="RichTextBox">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="RichTextBox">
+                                            <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Style="{StaticResource PBodyScroll}" RenderOptions.ClearTypeHint="Enabled"/>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="VerticalScrollBarVisibility" Value="Hidden">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="RichTextBox">
+                                                    <Border x:Name="PART_ContentHost" Background="Transparent" RenderOptions.ClearTypeHint="Enabled"/>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </RichTextBox.Style>
                     </RichTextBox>
                 </Grid>
                 <!-- failures stand out instead of hiding in the grey status line -->
-                <Border x:Name="ErrorBox" CornerRadius="8" Background="{DynamicResource PErrBg}" Padding="10,8" Margin="0,4,0,2" Visibility="Collapsed">
+                <Border x:Name="ErrorBox" CornerRadius="8" Background="{DynamicResource PErrBg}" Padding="10,8" Margin="0,4,0,2" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled">
                     <DockPanel>
                         <ui:IconImage Icon="circle-alert" Size="15" Brush="{DynamicResource PErrFg}" VerticalAlignment="Top" Margin="0,1,8,0"/>
                         <TextBox x:Name="ErrorText" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0"
-                                 FontSize="12.5" Foreground="{DynamicResource PErrFg}" SelectionBrush="{DynamicResource PAccent}">
+                                 FontSize="13" Foreground="{DynamicResource PErrFg}" SelectionBrush="{DynamicResource PAccent}" RenderOptions.ClearTypeHint="Enabled">
                             <TextBox.Template>
                                 <ControlTemplate TargetType="TextBox">
-                                    <ScrollViewer x:Name="PART_ContentHost" Background="Transparent"/>
+                                    <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" RenderOptions.ClearTypeHint="Enabled"/>
                                 </ControlTemplate>
                             </TextBox.Template>
                         </TextBox>

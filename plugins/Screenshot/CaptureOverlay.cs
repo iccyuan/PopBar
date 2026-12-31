@@ -53,7 +53,7 @@ internal sealed class CaptureOverlay : Window
     private readonly AnnotationLayer _layer = new();
     private readonly Border _toolbar = new();
     private readonly Border _styleBar = new();
-    private readonly Border _magnifier = new();
+    private readonly Grid _magnifier = new();
     // Magnifier: MagColumns x MagRows source pixels (odd, so the cursor has a middle cell), each MagCell DIP square.
     private const int MagColumns = 21, MagRows = 15;
     private const double MagCell = 8;
@@ -101,7 +101,10 @@ internal sealed class CaptureOverlay : Window
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
         Title = "PopBar Screenshot";
-        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) FontFamily = uiFont;
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
 
         _bg.Source = screen;
         _glass = host.Ui.BlurImage(screen); // before the bars are built: they pick their tint by whether it exists
@@ -434,7 +437,7 @@ internal sealed class CaptureOverlay : Window
             MinWidth = 40, Background = Brushes.Transparent, BorderThickness = new Thickness(1), Padding = new Thickness(0),
             BorderBrush = new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)), Foreground = new SolidColorBrush(_color),
             CaretBrush = new SolidColorBrush(_color), FontSize = FontSizeFor(_width), FontWeight = FontWeights.SemiBold,
-            FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
+            FontFamily = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("HarmonyOS Sans SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI"),
             Template = MinimalTextBoxTemplate(),
         };
         Canvas.SetLeft(_editor, p.X);
@@ -620,9 +623,8 @@ internal sealed class CaptureOverlay : Window
         ((Border)b.Child).SetResourceReference(Border.BackgroundProperty, _glass != null ? "BarTintBrush" : "CardBrush");
         b.CornerRadius = new CornerRadius(ChromeRadius);
         b.Background = Brushes.Transparent;
-        b.BorderBrush = Res("BorderBrush", Brushes.Gainsboro);
-        b.BorderThickness = new Thickness(1);
-        b.Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 1, Direction = 270, Opacity = 0.18 };
+        b.BorderThickness = new Thickness(0);
+        b.Effect = new DropShadowEffect { BlurRadius = 14, ShadowDepth = 2, Direction = 270, Opacity = 0.22 };
         b.Visibility = Visibility.Collapsed;
         b.Cursor = Cursors.Arrow;
         RenderOptions.SetClearTypeHint(b, ClearTypeHint.Enabled);
@@ -703,11 +705,23 @@ internal sealed class CaptureOverlay : Window
         stack.Children.Add(zoom);
         stack.Children.Add(colour);
         stack.Children.Add(position);
-        _magnifier.Child = stack;
-        _magnifier.Background = Frozen(Color.FromArgb(0xEB, 0x15, 0x18, 0x1F));
-        _magnifier.CornerRadius = new CornerRadius(MagRadius);
-        _magnifier.Padding = new Thickness(4, 4, 4, 6);
-        _magnifier.Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Direction = 270, Opacity = 0.3 };
+        var magBg = Frozen(Color.FromArgb(0xEB, 0x15, 0x18, 0x1F));
+        var magShadow = new Border
+        {
+            Background = magBg,
+            CornerRadius = new CornerRadius(MagRadius),
+            Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Direction = 270, Opacity = 0.3 },
+        };
+        var magCard = new Border
+        {
+            Child = stack,
+            Background = magBg,
+            CornerRadius = new CornerRadius(MagRadius),
+            Padding = new Thickness(4, 4, 4, 6),
+        };
+        RenderOptions.SetClearTypeHint(magCard, ClearTypeHint.Enabled);
+        _magnifier.Children.Add(magShadow);
+        _magnifier.Children.Add(magCard);
         _magnifier.IsHitTestVisible = false;
         _magnifier.Visibility = Visibility.Collapsed;
         _root.Children.Add(_magnifier);

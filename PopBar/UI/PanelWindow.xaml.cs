@@ -327,7 +327,7 @@ public partial class PanelWindow : Window, IPanel
 
         double Measure(string s) => new FormattedText(s, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(SourceText.FontFamily, SourceText.FontStyle, SourceText.FontWeight, SourceText.FontStretch),
-            SourceText.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip) { MaxTextWidth = width }.Height;
+            SourceText.FontSize, Brushes.Black, null, TextOptions.GetTextFormattingMode(SourceText), VisualTreeHelper.GetDpi(this).PixelsPerDip) { MaxTextWidth = width }.Height;
 
         static string Compose(string s, int keep)
         {
@@ -507,11 +507,13 @@ public partial class PanelWindow : Window, IPanel
     {
         bool dark = string.Equals(theme, "dark", StringComparison.OrdinalIgnoreCase);
         _dark = dark;
+        var pageBg = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FF1E232D" : "#FFFFFFFF"));
+        pageBg.Freeze();
         Set("PBg", dark ? "#FF1F2430" : "#FFFFFFFF");
-        Shadow.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(dark ? "#FF1E232D" : "#FFFFFFFF"));
+        Shadow.Background = pageBg;
         Set("PBorder", dark ? "#2EFFFFFF" : "#22000000");
-        Set("PFg", dark ? "#FFECEFF4" : "#FF1F2937");
-        Set("PMuted", dark ? "#FF9AA3B2" : "#FF6B7280");
+        Set("PFg", dark ? "#FFF3F4F6" : "#FF0F172A");
+        Set("PMuted", dark ? "#FFB0B8C5" : "#FF4B5563");
         Set("PHover", dark ? "#1FFFFFFF" : "#14000000");
         Set("PSource", dark ? "#16FFFFFF" : "#10000000");
         Set("PAccent", dark ? "#FF5B9BFF" : "#FF3B82F6");
@@ -659,7 +661,7 @@ public partial class PanelWindow : Window, IPanel
         var b = new Button
         {
             Style = (Style)Resources["PFooterBtn"],
-            Content = new TextBlock { Text = label, Foreground = (Brush)Resources["PFg"], FontSize = 12.5 },
+            Content = new TextBlock { Text = label, Foreground = (Brush)Resources["PFg"], FontSize = 13, FontWeight = FontWeights.Medium },
         };
         b.Click += (_, _) => { try { onClick(_answer.Text); } catch (Exception ex) { Log.Error("panel button", ex); } };
         FooterButtons.Children.Add(b);

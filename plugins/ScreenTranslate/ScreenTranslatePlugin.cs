@@ -227,6 +227,11 @@ internal sealed class TranslateOverlay : Window
         ShowInTaskbar = false;
         Title = "PopBar 屏幕翻译";
         UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
+        if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) FontFamily = uiFont;
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         WindowStartupLocation = WindowStartupLocation.Manual;
 
         _s = ScreenWindows.ScaleAt(rect.X, rect.Y);
@@ -242,6 +247,7 @@ internal sealed class TranslateOverlay : Window
         var frame = new Border { BorderThickness = new Thickness(1), BorderBrush = (Brush?)Application.Current?.TryFindResource("AccentBrush") ?? Brushes.DodgerBlue, IsHitTestVisible = false };
         var root = new Grid { Width = w, Height = h, ClipToBounds = true, Children = { img, _layer, frame, _status } };
         RenderOptions.SetClearTypeHint(_layer, ClearTypeHint.Enabled);
+        RenderOptions.SetClearTypeHint(_status, ClearTypeHint.Enabled);
         Content = root;
 
         SourceInitialized += (_, _) => ScreenWindows.HideFromAltTab(this);
@@ -283,9 +289,10 @@ internal sealed class TranslateOverlay : Window
             var tb = new TextBlock
             {
                 Text = text, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(fg),
-                FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"), Width = box.Width,
+                FontFamily = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("HarmonyOS Sans SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI"), Width = box.Width,
             };
-            TextOptions.SetTextFormattingMode(tb, TextFormattingMode.Display);
+            TextOptions.SetTextFormattingMode(tb, TextFormattingMode.Ideal);
+            TextOptions.SetTextHintingMode(tb, TextHintingMode.Fixed);
             // Largest font (capped by the original line height) whose wrapped text fits the paragraph box.
             double size = Math.Clamp(lh / _s * 0.8, 8, 28);
             for (; size > 8; size -= 0.5)

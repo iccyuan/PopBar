@@ -169,7 +169,8 @@ internal sealed class NoteWindow : Window
     private readonly IPluginHost _host;
     private readonly Action _save;
     private readonly Action _delete;
-    private readonly Border _card = new() { CornerRadius = new CornerRadius(10), Margin = new Thickness(14) };
+    private readonly Border _shadow = new() { CornerRadius = new CornerRadius(10) };
+    private readonly Border _card = new() { CornerRadius = new CornerRadius(10) };
     private readonly Border _bar = new() { CornerRadius = new CornerRadius(10, 10, 0, 0), Height = 30 };
     private readonly TextBox _text = new();
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
@@ -180,8 +181,9 @@ internal sealed class NoteWindow : Window
         Note = note; _host = host; _save = save; _delete = delete;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
+        if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) FontFamily = uiFont;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;
@@ -190,11 +192,14 @@ internal sealed class NoteWindow : Window
         Title = "PopBar 便签";
         WindowStartupLocation = WindowStartupLocation.Manual;
         UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
         double s = ScreenWindows.ScaleAt(note.X, note.Y);
         Left = note.X / s - 14; Top = note.Y / s - 14;
         Width = note.Width + 28; Height = note.Height + 28;
 
-        _card.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.22 };
+        // Shadow lives on a sibling behind _card so DropShadowEffect never forces the note text onto an offscreen bitmap.
+        _shadow.Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.22 };
+        _shadow.Opacity = note.Opacity;
         _card.Opacity = note.Opacity;
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -211,6 +216,7 @@ internal sealed class NoteWindow : Window
         _text.Background = Brushes.Transparent; _text.BorderThickness = new Thickness(0);
         _text.Foreground = Ink; _text.CaretBrush = Ink;
         _text.FontSize = 14; _text.Padding = new Thickness(10, 6, 10, 10);
+        RenderOptions.SetClearTypeHint(_text, ClearTypeHint.Enabled);
         _text.Template = PlainTextTemplate();
         _text.TextChanged += (_, _) => { Note.Text = _text.Text; _saveTimer.Stop(); _saveTimer.Start(); };
         Grid.SetRow(_text, 1);
@@ -227,7 +233,10 @@ internal sealed class NoteWindow : Window
         grid.Children.Add(grip);
 
         _card.Child = grid;
-        Content = _card;
+        var hostGrid = new Grid { Margin = new Thickness(14) };
+        hostGrid.Children.Add(_shadow);
+        hostGrid.Children.Add(_card);
+        Content = hostGrid;
         ApplyColor();
         RenderOptions.SetClearTypeHint(_card, ClearTypeHint.Enabled);
 
@@ -286,6 +295,7 @@ internal sealed class NoteWindow : Window
     {
         if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
         Note.Opacity = Math.Clamp(Note.Opacity + (e.Delta > 0 ? 0.1 : -0.1), 0.3, 1);
+        _shadow.Opacity = Note.Opacity;
         _card.Opacity = Note.Opacity;
         _saveTimer.Stop(); _saveTimer.Start();
         e.Handled = true;
@@ -294,7 +304,9 @@ internal sealed class NoteWindow : Window
     private void ApplyColor()
     {
         var (paper, bar) = NotesPlugin.Palette[Math.Clamp(Note.Color, 0, NotesPlugin.Palette.Length - 1)];
-        _card.Background = Frozen(paper);
+        var paperBrush = Frozen(paper);
+        _shadow.Background = paperBrush;
+        _card.Background = paperBrush;
         _bar.Background = Frozen(bar);
     }
 
@@ -303,6 +315,7 @@ internal sealed class NoteWindow : Window
         var t = new ControlTemplate(typeof(TextBox));
         var sv = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
         sv.SetValue(ScrollViewer.MarginProperty, new TemplateBindingExtension(Control.PaddingProperty));
+        sv.SetValue(RenderOptions.ClearTypeHintProperty, ClearTypeHint.Enabled);
         t.VisualTree = sv;
         return t;
     }

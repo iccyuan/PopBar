@@ -40,7 +40,14 @@ internal sealed class RegionCaptureWindow : Window
         Topmost = true;
         ShowInTaskbar = false;
         Cursor = Cursors.Cross;
+        UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
+        FontFamily = (FontFamily)FindResource("UiFont");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         _hintBg.Child = _hint;
+        RenderOptions.SetClearTypeHint(_hintBg, ClearTypeHint.Enabled);
         _hint.Margin = new Thickness(0);
         var root = new Grid();
         root.Children.Add(_canvas);

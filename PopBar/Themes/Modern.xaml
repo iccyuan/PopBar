@@ -11,9 +11,9 @@
     <SolidColorBrush x:Key="BorderBrush" Color="#E5E7EB"/>
     <!-- cards and their row dividers: a hairline barely darker than the surface, not a frame -->
     <SolidColorBrush x:Key="CardBorderBrush" Color="#EEF0F3"/>
-    <SolidColorBrush x:Key="TextBrush" Color="#1F2937"/>
-    <SolidColorBrush x:Key="MutedBrush" Color="#6B7280"/>
-    <SolidColorBrush x:Key="SubtleTextBrush" Color="#808791"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#0F172A"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#475569"/>
+    <SolidColorBrush x:Key="SubtleTextBrush" Color="#5B6472"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#2563EB"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8EFFF"/>
@@ -46,41 +46,40 @@
     <SolidColorBrush x:Key="PopupSelectedBrush" Color="#1F3B82F6"/>
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#C7CCD6"/>
 
-    <FontFamily x:Key="UiFont">Microsoft YaHei UI, Segoe UI, sans-serif</FontFamily>
-    <FontFamily x:Key="DisplayFont">Microsoft YaHei UI, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="UiFont">HarmonyOS Sans SC, PingFang SC, MiSans, Source Han Sans SC, Sarasa UI SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="DisplayFont">HarmonyOS Sans SC, PingFang SC, MiSans, Source Han Sans SC, Sarasa UI SC, Segoe UI Variable Display, Segoe UI Variable Text, Microsoft YaHei, Segoe UI, sans-serif</FontFamily>
 
     <!-- ===== text ===== -->
     <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style x:Key="H1" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="FontSize" Value="22"/>
         <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="Margin" Value="0,0,0,18"/>
     </Style>
-    <!-- Regular, not SemiBold: Microsoft YaHei UI has no semibold face, WPF would fall back to heavy Bold. -->
     <Style x:Key="H2" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Margin" Value="4,20,0,8"/>
     </Style>
     <!-- secondary text (descriptions, hints): clearly lighter than titles so a row reads title-first -->
     <Style x:Key="Muted" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="FontSize" Value="12"/>
         <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}"/>
     </Style>
 
     <!-- ===== card ===== -->
     <Style x:Key="Card" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
-        <!-- opaque surface + hint = real ClearType text even inside a Mica/layered window -->
+        <!-- translucent card surface + hint = ClearType text inside an Acrylic window without a hard frame -->
         <Setter Property="RenderOptions.ClearTypeHint" Value="Enabled"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="CornerRadius" Value="14"/>
         <Setter Property="Padding" Value="18,4"/>
     </Style>
@@ -95,7 +94,7 @@
     <!-- ===== buttons ===== -->
     <Style TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
@@ -133,7 +132,7 @@
     </Style>
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="Template">
@@ -333,7 +332,7 @@
     <ControlTemplate x:Key="InputTemplate" TargetType="Control">
         <Border x:Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
-            <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" RenderOptions.ClearTypeHint="Enabled"
                           HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                           VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"/>
         </Border>
@@ -352,7 +351,7 @@
     <Style TargetType="TextBox">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
         <Setter Property="MinHeight" Value="34"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Background" Value="{DynamicResource InputBrush}"/>
@@ -373,7 +372,7 @@
         <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
         <Setter Property="MinHeight" Value="34"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Background" Value="{DynamicResource InputBrush}"/>
@@ -399,11 +398,11 @@
         </ControlTemplate.Triggers>
     </ControlTemplate>
     <ControlTemplate x:Key="ComboEditableTextBox" TargetType="TextBox">
-        <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+        <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" Focusable="False" RenderOptions.ClearTypeHint="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
     </ControlTemplate>
     <Style TargetType="ComboBox">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="MinHeight" Value="34"/>
         <!-- 12 = the drop-down list's 4px padding + an item's 8px, so the open list's text lines up with this one -->
@@ -436,7 +435,10 @@
                                     </Border.Effect>
                                 </Border>
                                 <Border CornerRadius="12" ui:Frost.IsGlass="True"/>
-                                <Border x:Name="DropDown" CornerRadius="12" Background="{DynamicResource PopupTintBrush}" Padding="4" RenderOptions.ClearTypeHint="Enabled">
+                                <Border x:Name="DropDown" CornerRadius="12" Background="{DynamicResource PopupTintBrush}" Padding="4"
+                                        UseLayoutRounding="True" SnapsToDevicePixels="True"
+                                        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed"
+                                        RenderOptions.ClearTypeHint="Enabled">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
                                     </ScrollViewer>
@@ -706,13 +708,13 @@
         </Setter>
     </Style>
 
-    <!-- ScrollViewer: scrollbar floats over the content instead of taking a column -->
+    <!-- ScrollViewer: scrollbar floats over the content; when scrolling is disabled, skip ScrollContentPresenter's clip so ClearType never degrades -->
     <Style TargetType="ScrollViewer">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollViewer">
-                    <Grid Background="{TemplateBinding Background}">
-                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                    <Grid Background="{TemplateBinding Background}" RenderOptions.ClearTypeHint="Enabled">
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}" RenderOptions.ClearTypeHint="Enabled"/>
                         <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Orientation="Vertical"
                                    Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
                                    Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
@@ -723,6 +725,23 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="VerticalScrollBarVisibility" Value="Disabled"/>
+                    <Condition Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+                </MultiTrigger.Conditions>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollViewer">
+                            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" RenderOptions.ClearTypeHint="Enabled">
+                                <ContentPresenter RenderOptions.ClearTypeHint="Enabled"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </MultiTrigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ===== navigation ===== -->
@@ -730,7 +749,7 @@
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Margin" Value="0,2"/>
         <Setter Property="Template">
@@ -750,7 +769,7 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PopupSelectedBrush}"/>
                             <Setter TargetName="Icon" Property="Brush" Value="{DynamicResource AccentHoverBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}"/>
-                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="FontWeight" Value="Medium"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -799,9 +818,14 @@
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Padding" Value="10,7"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="MaxWidth" Value="376"/>
         <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="UseLayoutRounding" Value="True"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
         <Setter Property="HorizontalOffset" Value="-8"/>
         <Setter Property="VerticalOffset" Value="-4"/>
         <Setter Property="Template">
@@ -835,10 +859,14 @@
         <Setter Property="MinWidth" Value="176"/>
         <Setter Property="Background" Value="{DynamicResource PopupTintBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="13.5"/>
         <Setter Property="HasDropShadow" Value="False"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="UseLayoutRounding" Value="True"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
@@ -899,7 +927,7 @@
          corners, font and hover - with the icon in front; what it does is in its tooltip -->
     <Style x:Key="RichMenuItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">

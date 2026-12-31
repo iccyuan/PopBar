@@ -6,21 +6,21 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBgBrush}"
         FontFamily="{StaticResource UiFont}"
-        UseLayoutRounding="True"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed">
     <!-- Glass frame over the whole window so Mica shows through. The caption buttons are ours (top right): DWM's would
          sit under the translucent content tint and look washed out. -->
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="44" GlassFrameThickness="-1" ResizeBorderThickness="6" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" RenderOptions.ClearTypeHint="Enabled">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="200"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <!-- nav (its top 44px doubles as the draggable title area) -->
-        <Border Grid.Column="0" Background="{DynamicResource NavBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0" RenderOptions.ClearTypeHint="Enabled">
+        <Border Grid.Column="0" Background="{DynamicResource NavBrush}" BorderThickness="0" RenderOptions.ClearTypeHint="Enabled">
             <DockPanel Margin="12,44,12,16">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,0,0,22">
                     <Image Source="{x:Static ui:LogoArt.Image}" Width="34" Height="34" VerticalAlignment="Center"/>
@@ -81,36 +81,41 @@
         </StackPanel>
 
         <!-- unsaved-changes bar: nothing is written until the user saves -->
-        <Border x:Name="SaveBar" Grid.Column="1" VerticalAlignment="Bottom" Margin="32,0,40,20" CornerRadius="14"
-                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" Visibility="Collapsed" SizeChanged="SaveBar_SizeChanged">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="18" ShadowDepth="2" Direction="270" Opacity="0.1"/>
-            </Border.Effect>
-            <Grid>
-                <!-- frosted glass: the page content under the bar, blurred live, under a translucent card tint -->
-                <Border x:Name="SaveBarGlass" CornerRadius="13">
-                    <Rectangle x:Name="SaveBarGlassImage" Margin="-40" IsHitTestVisible="False">
-                        <Rectangle.Fill>
-                            <!-- Fill with viewbox and rectangle of equal size = a 1:1 copy; Stretch=None would draw the whole visual instead -->
-                            <VisualBrush x:Name="SaveBarGlassBrush" ViewboxUnits="Absolute" Stretch="Fill" ViewportUnits="RelativeToBoundingBox" Viewport="0,0,1,1"/>
-                        </Rectangle.Fill>
-                        <Rectangle.Effect>
-                            <BlurEffect Radius="36" KernelType="Gaussian" RenderingBias="Performance"/>
-                        </Rectangle.Effect>
-                    </Rectangle>
-                </Border>
-                <Border CornerRadius="13" Background="{DynamicResource CardBrush}" Opacity="0.6"/>
-            <DockPanel Margin="18,10,10,10">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="取消" Click="CancelChanges_Click" ToolTip="放弃改动，恢复到上次保存"/>
-                    <Button Style="{StaticResource AccentButton}" Content="保存" Margin="8,0,0,0" Click="SaveChanges_Click" ToolTip="Ctrl+S"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                    <TextBlock Text="有未保存的更改" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                </StackPanel>
-            </DockPanel>
-            </Grid>
-        </Border>
+        <Grid x:Name="SaveBar" Grid.Column="1" VerticalAlignment="Bottom" Margin="32,0,40,20"
+              Visibility="Collapsed" SizeChanged="SaveBar_SizeChanged">
+            <!-- shadow caster kept separate so DropShadowEffect never forces the text onto an offscreen bitmap -->
+            <Border CornerRadius="14" Background="{DynamicResource CardBrush}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="22" ShadowDepth="3" Direction="270" Opacity="0.18"/>
+                </Border.Effect>
+            </Border>
+            <Border CornerRadius="14" BorderThickness="0" RenderOptions.ClearTypeHint="Enabled">
+                <Grid>
+                    <!-- frosted glass: the page content under the bar, blurred live, under a translucent card tint -->
+                    <Border x:Name="SaveBarGlass" CornerRadius="13">
+                        <Rectangle x:Name="SaveBarGlassImage" Margin="-40" IsHitTestVisible="False">
+                            <Rectangle.Fill>
+                                <!-- Fill with viewbox and rectangle of equal size = a 1:1 copy; Stretch=None would draw the whole visual instead -->
+                                <VisualBrush x:Name="SaveBarGlassBrush" ViewboxUnits="Absolute" Stretch="Fill" ViewportUnits="RelativeToBoundingBox" Viewport="0,0,1,1"/>
+                            </Rectangle.Fill>
+                            <Rectangle.Effect>
+                                <BlurEffect Radius="36" KernelType="Gaussian" RenderingBias="Performance"/>
+                            </Rectangle.Effect>
+                        </Rectangle>
+                    </Border>
+                    <Border CornerRadius="13" Background="{DynamicResource CardBrush}" Opacity="0.6"/>
+                    <DockPanel Margin="18,10,10,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="取消" Click="CancelChanges_Click" ToolTip="放弃改动，恢复到上次保存"/>
+                            <Button Style="{StaticResource AccentButton}" Content="保存" Margin="8,0,0,0" Click="SaveChanges_Click" ToolTip="Ctrl+S"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="有未保存的更改" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

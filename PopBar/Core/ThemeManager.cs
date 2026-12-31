@@ -42,7 +42,7 @@ internal static class ThemeManager
         return c.A == 255 ? c : Color.FromArgb((byte)Math.Round(c.A * PopupTintRatio), c.R, c.G, c.B);
     }
 
-    private const double PopupTintRatio = 0.75;
+    private const double PopupTintRatio = 0.78;
 
     private static string Hex(Color c) => $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
 
@@ -142,14 +142,14 @@ internal static class ThemeManager
         {
             Set("BgBrush", "#FF15181F");
             Set("WindowBgBrush", blur ? "#00000000" : "#FF15181F");
-            Set("NavBrush", blur ? "#8C1B1F28" : "#FF1B1F28");
-            Set("ContentBgBrush", blur ? "#CC15181F" : "#FF15181F");   // settings content: calmer than bare acrylic
-            Set("CardBrush", blur ? "#B81F2430" : "#FF1F2430");        // cards stay translucent so the blur reads through them
+            Set("NavBrush", blur ? "#961B1F28" : "#FF1B1F28");
+            Set("ContentBgBrush", blur ? "#C215181F" : "#FF15181F");   // settings content: translucent over Gaussian acrylic
+            Set("CardBrush", blur ? "#CC1F2430" : "#FF1F2430");        // cards stay translucent so the Gaussian blur reads through them
             Set("BorderBrush", "#FF2D3442");
             Set("CardBorderBrush", "#FF272D39");
             Set("TextBrush", "#FFF3F4F6");
-            Set("MutedBrush", "#FFA6AFBD");
-            Set("SubtleTextBrush", "#FF8F99A8");
+            Set("MutedBrush", "#FFB0B8C5");
+            Set("SubtleTextBrush", "#FF9CA6B5");
             Set("AccentBrush", "#FF5B9BFF");
             Set("AccentHoverBrush", "#FF7CB0FF");
             Set("AccentSoftBrush", "#FF243552");
@@ -172,14 +172,14 @@ internal static class ThemeManager
         {
             Set("BgBrush", "#FFF5F6FA");
             Set("WindowBgBrush", blur ? "#00000000" : "#FFF5F6FA");
-            Set("NavBrush", blur ? "#8CFFFFFF" : "#FFFFFFFF");
-            Set("ContentBgBrush", blur ? "#CCF5F6FA" : "#FFF5F6FA");
-            Set("CardBrush", blur ? "#B8FFFFFF" : "#FFFFFFFF");
+            Set("NavBrush", blur ? "#96FFFFFF" : "#FFFFFFFF");
+            Set("ContentBgBrush", blur ? "#C2F5F6FA" : "#FFF5F6FA");
+            Set("CardBrush", blur ? "#CCFFFFFF" : "#FFFFFFFF");
             Set("BorderBrush", "#FFE5E7EB");
-            Set("CardBorderBrush", "#FFEEF0F3");
-            Set("TextBrush", "#FF111827");
-            Set("MutedBrush", "#FF4B5563");
-            Set("SubtleTextBrush", "#FF808791");
+            Set("CardBorderBrush", "#FFE9ECF0");
+            Set("TextBrush", "#FF0F172A");
+            Set("MutedBrush", "#FF475569");
+            Set("SubtleTextBrush", "#FF586170");
             Set("AccentBrush", "#FF3B82F6");
             Set("AccentHoverBrush", "#FF2563EB");
             Set("AccentSoftBrush", "#FFE8EFFF");

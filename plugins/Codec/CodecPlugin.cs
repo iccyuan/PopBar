@@ -274,7 +274,7 @@ public sealed partial class CodecPlugin : IPopBarPlugin
             {
                 Text = input, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 90, MaxHeight = 220,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 12),
-                FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas, Microsoft YaHei UI"),
+                FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas, HarmonyOS Sans SC, Sarasa Mono SC, Microsoft YaHei"),
             };
             var root = new StackPanel { Children = { output } };
             foreach (var group in Ops.GroupBy(o => o.Group))

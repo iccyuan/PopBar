@@ -42,8 +42,16 @@ internal sealed class WindowPickWindow : Window
         Topmost = true;
         ShowInTaskbar = false;
         Cursor = Cursors.Cross;
+        UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
+        FontFamily = (FontFamily)FindResource("UiFont");
+        TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         _hintBg.Child = new TextBlock { Text = "点击要选择的窗口，Esc 取消", Foreground = Brushes.White, FontSize = 14 };
         _labelBg.Child = _label;
+        RenderOptions.SetClearTypeHint(_hintBg, ClearTypeHint.Enabled);
+        RenderOptions.SetClearTypeHint(_labelBg, ClearTypeHint.Enabled);
         var root = new Grid();
         root.Children.Add(_canvas);
         root.Children.Add(_hintBg);

@@ -23,10 +23,12 @@ internal sealed class EditDialog : Window
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
         WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 40, GlassFrameThickness = new Thickness(-1), ResizeBorderThickness = new Thickness(0), CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = true });
-        SourceInitialized += (_, _) => Acrylic.Apply(this, BackdropKind.Mica, ThemeManager.IsDark, roundCorners: true);
+        SourceInitialized += (_, _) => Acrylic.Apply(this, BackdropKind.Acrylic, ThemeManager.IsDark, roundCorners: true);
 
         var root = new StackPanel { Margin = new Thickness(24, 12, 24, 20) };
+        RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
         var heading = new TextBlock { Text = title, Margin = new Thickness(-2, 0, 0, 10), IsHitTestVisible = false };
         heading.Style = (Style)FindResource("Muted");
         root.Children.Add(heading);

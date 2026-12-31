@@ -19,7 +19,7 @@ internal sealed class RegionChrome
     private readonly IPluginHost _host;
     private readonly Window _frame;
     private readonly Window _bar;
-    private readonly TextBlock _status = new() { FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0), MinWidth = 120 };
+    private readonly TextBlock _status = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0), MinWidth = 120 };
     private readonly Ellipse _dot = new() { Width = 9, Height = 9, Fill = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
     private Border? _pauseBtn;
 
@@ -50,14 +50,24 @@ internal sealed class RegionChrome
         if (canPause) { _pauseBtn = Btn("pause", "暂停 / 继续", () => PauseToggled?.Invoke()); row.Children.Add(_pauseBtn); }
         row.Children.Add(Btn("x", "取消", () => Cancelled?.Invoke()));
         row.Children.Add(Pill(doneLabel, () => Done?.Invoke()));
-        _bar.Content = new Border
+        var cardBg = (Brush?)Application.Current?.TryFindResource("CardBrush") ?? Brushes.White;
+        var barHost = new Grid { Margin = new Thickness(10) };
+        barHost.Children.Add(new Border
         {
-            Margin = new Thickness(10), Padding = new Thickness(6), CornerRadius = new CornerRadius(12),
-            Background = (Brush?)Application.Current?.TryFindResource("CardBrush") ?? Brushes.White,
-            BorderBrush = (Brush?)Application.Current?.TryFindResource("BorderBrush") ?? Brushes.Gainsboro, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Background = cardBg,
             Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Direction = 270, Opacity = 0.22 },
+        });
+        var barCard = new Border
+        {
+            Padding = new Thickness(6), CornerRadius = new CornerRadius(12),
+            Background = cardBg,
+            BorderThickness = new Thickness(0),
             Child = row,
         };
+        RenderOptions.SetClearTypeHint(barCard, ClearTypeHint.Enabled);
+        barHost.Children.Add(barCard);
+        _bar.Content = barHost;
         _status.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         _bar.Loaded += (_, _) =>
         {
@@ -90,9 +100,13 @@ internal sealed class RegionChrome
         var w = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
-            Topmost = true, ShowInTaskbar = false, ShowActivated = false, UseLayoutRounding = true, Title = "PopBar",
+            Topmost = true, ShowInTaskbar = false, ShowActivated = false, UseLayoutRounding = true, SnapsToDevicePixels = true, Title = "PopBar",
             WindowStartupLocation = WindowStartupLocation.Manual, Left = -32000, Top = -32000,
         };
+        if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) w.FontFamily = uiFont;
+        TextOptions.SetTextFormattingMode(w, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(w, TextRenderingMode.ClearType);
+        TextOptions.SetTextHintingMode(w, TextHintingMode.Fixed);
         w.SourceInitialized += (_, _) => ShotNative.MakeOverlay(w, clickThrough);
         return w;
     }
@@ -117,7 +131,7 @@ internal sealed class RegionChrome
         var hover = (Brush?)Application.Current?.TryFindResource("AccentHoverBrush") ?? Brushes.RoyalBlue;
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(_host.Ui.Icon("check", 15, Brushes.White));
-        row.Children.Add(new TextBlock { Text = label, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 13, Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = label, Foreground = Brushes.White, FontWeight = FontWeights.Medium, FontSize = 13, Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
         var b = new Border { Height = 32, CornerRadius = new CornerRadius(8), Background = accent, Padding = new Thickness(10, 0, 12, 0), Margin = new Thickness(4, 0, 0, 0), Cursor = Cursors.Hand, Child = row };
         b.MouseEnter += (_, _) => b.Background = hover;
         b.MouseLeave += (_, _) => b.Background = accent;

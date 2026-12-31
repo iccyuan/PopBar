@@ -67,8 +67,9 @@ internal sealed class StreamReveal
         _idle = idle;
         if (box is RichTextBox rich)
         {
-            _para = new Paragraph { Margin = new Thickness(0) };
+            _para = new Paragraph { Margin = new Thickness(0), LineHeight = Math.Round(box.FontSize * 1.55) };
             rich.Document = new FlowDocument(_para) { PagePadding = new Thickness(0) };
+            RenderOptions.SetClearTypeHint(rich, ClearTypeHint.Enabled);
         }
     }
 
@@ -123,11 +124,17 @@ internal sealed class StreamReveal
         if (width <= 0) return double.NaN;
         double Measure(double w) => new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(_box.FontFamily, _box.FontStyle, _box.FontWeight, _box.FontStretch), _box.FontSize, Brushes.Black,
-            VisualTreeHelper.GetDpi(_box).PixelsPerDip) { MaxTextWidth = Math.Max(1, w) }.Height;
+            null, TextOptions.GetTextFormattingMode(_box), VisualTreeHelper.GetDpi(_box).PixelsPerDip) { MaxTextWidth = Math.Max(1, w) }.Height;
         double h = Measure(width);
         // Once text exceeds MaxHeight, PBodyScroll adds 12 DIP right padding for the scrollbar; re-measure narrower so height doesn't jump at the end.
         if (h > _box.MaxHeight && !_scrollBarOn && width > 24) h = Measure(width - 12);
         return h;
+    }
+
+    private double BoxContentHeight()
+    {
+        if (_box.ExtentHeight > 0) return _box.ExtentHeight;
+        return _box.ActualHeight > 0 ? _box.ActualHeight : _box.DesiredSize.Height;
     }
 
     private void Start()
@@ -137,8 +144,9 @@ internal sealed class StreamReveal
         _last = TimeSpan.Zero;
         _velocity = 0;
         _lastOffset = _box.VerticalOffset;
-        _scrollBarOn = _box.ExtentHeight + _box.Padding.Top + _box.Padding.Bottom > _box.MaxHeight + 2;
+        _scrollBarOn = BoxContentHeight() + _box.Padding.Top + _box.Padding.Bottom > _box.MaxHeight + 2;
         ScrollViewer.SetVerticalScrollBarVisibility(_box, _scrollBarOn ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden);
+        _host.ClipToBounds = true;
         _host.Height = _host.ActualHeight;   // open from where it is (0 while it was hidden)
         CompositionTarget.Rendering += Tick;
     }
@@ -149,10 +157,12 @@ internal sealed class StreamReveal
         _running = false;
         _credit = 0;
         _predicted = double.NaN;
-        _scrollBarOn = false;
+        bool overflow = BoxContentHeight() + _box.Padding.Top + _box.Padding.Bottom > _box.MaxHeight + 2;
+        _scrollBarOn = overflow;
         CompositionTarget.Rendering -= Tick;
         _host.Height = double.NaN;
-        ScrollViewer.SetVerticalScrollBarVisibility(_box, ScrollBarVisibility.Auto);
+        _host.ClipToBounds = false;
+        ScrollViewer.SetVerticalScrollBarVisibility(_box, overflow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden);
         _idle?.Invoke();
     }
 
@@ -224,7 +234,7 @@ internal sealed class StreamReveal
         {
             double extra = _host is Border b ? b.Padding.Top + b.Padding.Bottom + b.BorderThickness.Top + b.BorderThickness.Bottom : 0;
             double pad = _box.Padding.Top + _box.Padding.Bottom;
-            double shownHeight = _box.ExtentHeight + pad;
+            double shownHeight = BoxContentHeight() + pad;
             // while text is still queued, open for all of it; once everything shows, the real layout is the truth
             double content = _pending.Length > 0 && !double.IsNaN(_predicted) ? Math.Max(shownHeight, _predicted + pad) : shownHeight;
             double target = Math.Clamp(content, _box.MinHeight, _box.MaxHeight) + _box.Margin.Top + _box.Margin.Bottom + extra;
