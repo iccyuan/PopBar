@@ -14,47 +14,59 @@ namespace PopBar.UI;
 /// </summary>
 internal static class FrostedGlass
 {
-    /// <summary>Blurred image of the physical screen rect (x, y, w, h). Null when capture is not possible.</summary>
-    public static ImageSource? Capture(int x, int y, int w, int h, double radius = 36)
+    /// <summary>
+    /// Windows 11 Acrylic-style luminance stabilization: compresses deep blacks (in light mode) or bright glare (in dark mode)
+    /// so complex underlying content never drops text contrast into muddy grey blotches, while boosting chroma 1.25x so frosted
+    /// colour and light boundaries remain vivid. When <paramref name="bakeTint"/> is provided, the tint is composited directly
+    /// into an opaque (Alpha=255) bitmap so hardware ClearType renders cleanly on top without any translucent intermediate layer.
+    /// </summary>
+    internal static BitmapSource StabilizeAcrylic(BitmapSource src, bool dark, Color? bakeTint = null)
     {
-        if (w <= 0 || h <= 0) return null;
-        try
+        int w = src.PixelWidth, h = src.PixelHeight;
+        if (w <= 0 || h <= 0) return src;
+        int stride = w * 4;
+        var buf = new byte[h * stride];
+        src.CopyPixels(buf, stride, 0);
+        bool hasTint = bakeTint is { A: > 0 };
+        int tr = bakeTint?.R ?? 0, tg = bakeTint?.G ?? 0, tb = bakeTint?.B ?? 0, ta = bakeTint?.A ?? 0, tinv = 255 - ta;
+        for (int i = 0; i < buf.Length; i += 4)
         {
-            int pad = (int)Math.Ceiling(radius * 1.5);
-            int cx = x - pad, cy = y - pad, cw = w + 2 * pad, ch = h + 2 * pad;
-
-            BitmapSource src;
-            using (var bmp = new Drawing.Bitmap(cw, ch, Drawing.Imaging.PixelFormat.Format32bppPArgb))
+            int b = buf[i], g = buf[i + 1], r = buf[i + 2];
+            int lum = (29 * b + 150 * g + 77 * r + 128) >> 8;
+            int target = dark
+                ? ((lum * 105 + 127) >> 8)
+                : (168 + ((lum * 87 + 127) >> 8));
+            int nb = target + (((b - lum) * 5) >> 2);
+            int ng = target + (((g - lum) * 5) >> 2);
+            int nr = target + (((r - lum) * 5) >> 2);
+            nb = nb < 0 ? 0 : nb > 255 ? 255 : nb;
+            ng = ng < 0 ? 0 : ng > 255 ? 255 : ng;
+            nr = nr < 0 ? 0 : nr > 255 ? 255 : nr;
+            if (hasTint)
             {
-                using (var g = Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(cx, cy, 0, 0, bmp.Size);
-                var data = bmp.LockBits(new Drawing.Rectangle(0, 0, cw, ch), Drawing.Imaging.ImageLockMode.ReadOnly, Drawing.Imaging.PixelFormat.Format32bppPArgb);
-                try { src = BitmapSource.Create(cw, ch, 96, 96, PixelFormats.Pbgra32, null, data.Scan0, data.Stride * ch, data.Stride); }
-                finally { bmp.UnlockBits(data); }
+                nb = (tb * ta + nb * tinv + 127) / 255;
+                ng = (tg * ta + ng * tinv + 127) / 255;
+                nr = (tr * ta + nr * tinv + 127) / 255;
             }
-            src.Freeze();
-
-            // Render through a Gaussian BlurEffect, then crop the padded rim (which would otherwise fade to transparent).
-            var image = new Image { Source = src, Stretch = Stretch.None, Effect = new BlurEffect { Radius = radius, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance } };
-            image.Measure(new Size(cw, ch));
-            image.Arrange(new Rect(0, 0, cw, ch));
-            var rtb = new RenderTargetBitmap(cw, ch, 96, 96, PixelFormats.Pbgra32);
-            rtb.Render(image);
-            var cropped = new CroppedBitmap(rtb, new Int32Rect(pad, pad, w, h));
-            cropped.Freeze();
-            return cropped;
+            buf[i]     = (byte)nb;
+            buf[i + 1] = (byte)ng;
+            buf[i + 2] = (byte)nr;
+            buf[i + 3] = 255;
         }
-        catch (Exception ex)
-        {
-            Log.Warn("frosted capture failed: " + ex.Message);
-            return null;
-        }
+        var res = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, buf, stride);
+        res.Freeze();
+        return res;
     }
+
+    /// <summary>Blurred image of the physical screen rect (x, y, w, h). Null when capture is not possible.</summary>
+    public static ImageSource? Capture(int x, int y, int w, int h, double radius = 36, bool? dark = null, Color? bakeTint = null) =>
+        CaptureScaled(x, y, w, h, downscale: 0.5, radius: Math.Max(24, radius * 0.72), dark: dark, bakeTint: bakeTint);
 
     /// <summary>
     /// Blurred, down-scaled snapshot of a large screen rect (e.g. a whole monitor) so a movable window can slide a
     /// viewbox over it instead of re-capturing. Blurring at half resolution is 4x cheaper and looks identical.
     /// </summary>
-    public static BitmapSource? CaptureScaled(int x, int y, int w, int h, double downscale = 0.5, double radius = 18)
+    public static BitmapSource? CaptureScaled(int x, int y, int w, int h, double downscale = 0.5, double radius = 18, bool? dark = null, Color? bakeTint = null)
     {
         if (w <= 0 || h <= 0) return null;
         try
@@ -80,8 +92,7 @@ internal static class FrostedGlass
             rtb.Render(image);
             int sp = (int)Math.Round(pad * downscale);
             var cropped = new CroppedBitmap(rtb, new Int32Rect(sp, sp, Math.Max(1, sw - 2 * sp), Math.Max(1, sh - 2 * sp)));
-            cropped.Freeze();
-            return cropped;
+            return StabilizeAcrylic(cropped, dark ?? Core.ThemeManager.IsDark, bakeTint);
         }
         catch (Exception ex)
         {
@@ -117,8 +128,7 @@ internal static class FrostedGlass
             var rtb = new RenderTargetBitmap(sw + 2 * pad, sh + 2 * pad, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(fill);
             var cropped = new CroppedBitmap(rtb, new Int32Rect(pad, pad, sw, sh));
-            cropped.Freeze();
-            return cropped;
+            return StabilizeAcrylic(cropped, Core.ThemeManager.IsDark);
         }
         catch (Exception ex)
         {
@@ -128,9 +138,9 @@ internal static class FrostedGlass
     }
 
     /// <summary>Convenience: an ImageBrush ready for a Border background (null when capture failed).</summary>
-    public static ImageBrush? Brush(int x, int y, int w, int h, double radius = 36)
+    public static ImageBrush? Brush(int x, int y, int w, int h, double radius = 36, bool? dark = null, Color? bakeTint = null)
     {
-        var img = Capture(x, y, w, h, radius);
+        var img = Capture(x, y, w, h, radius, dark, bakeTint);
         if (img == null) return null;
         var b = new ImageBrush(img) { Stretch = Stretch.Fill };
         b.Freeze();

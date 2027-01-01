@@ -20,7 +20,7 @@ internal sealed class EditDialog : Window
         SetResourceReference(BackgroundProperty, "WindowBgBrush");
         FontFamily = (System.Windows.Media.FontFamily)FindResource("UiFont");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Auto);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;

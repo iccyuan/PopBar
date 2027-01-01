@@ -38,7 +38,9 @@ internal static class Acrylic
 
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+    private const int DWMWA_BORDER_COLOR = 34;
     private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+    private const uint DWMWA_COLOR_NONE = 0xFFFFFFFEu;
     private const int DWMWCP_DONOTROUND = 1, DWMWCP_ROUND = 2, DWMWCP_ROUNDSMALL = 3;
     private const int DWMSBT_MAINWINDOW = 2, DWMSBT_TRANSIENTWINDOW = 3;
 
@@ -111,5 +113,30 @@ internal static class Acrylic
         if (hwnd == IntPtr.Zero) return;
         int dm = dark ? 1 : 0;
         try { DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dm, sizeof(int)); } catch { }
+    }
+
+    /// <summary>
+    /// Style a hardware-accelerated (AllowsTransparency=False) floating bar / menu window: Windows 11 rounded corners,
+    /// native DWM drop shadow (extended glass frame), and zero 1px border line (DWMWA_COLOR_NONE).
+    /// </summary>
+    public static void ApplyBorderlessSurface(Window window, bool dark)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        try
+        {
+            int dm = dark ? 1 : 0;
+            DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dm, sizeof(int));
+            if (Build >= 22000)
+            {
+                int corner = DWMWCP_ROUND;
+                DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
+                int noBorder = unchecked((int)DWMWA_COLOR_NONE);
+                DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref noBorder, sizeof(int));
+            }
+            var m = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            DwmExtendFrameIntoClientArea(hwnd, ref m);
+        }
+        catch (Exception ex) { Log.Warn("borderless surface failed: " + ex.Message); }
     }
 }

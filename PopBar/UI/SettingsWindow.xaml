@@ -7,7 +7,7 @@
         Background="{DynamicResource WindowBgBrush}"
         FontFamily="{StaticResource UiFont}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed">
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Auto" TextOptions.TextHintingMode="Fixed">
     <!-- Glass frame over the whole window so Mica shows through. The caption buttons are ours (top right): DWM's would
          sit under the translucent content tint and look washed out. -->
     <WindowChrome.WindowChrome>
@@ -23,9 +23,9 @@
         <Border Grid.Column="0" Background="{DynamicResource NavBrush}" BorderThickness="0" RenderOptions.ClearTypeHint="Enabled">
             <DockPanel Margin="12,44,12,16">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,0,0,22">
-                    <Image Source="{x:Static ui:LogoArt.Image}" Width="34" Height="34" VerticalAlignment="Center"/>
+                    <ui:LogoImage Size="34" VerticalAlignment="Center"/>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="PopBar" FontSize="17" FontWeight="Bold"/>
+                        <TextBlock Text="PopBar" FontSize="18" FontWeight="Bold"/>
                         <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" Margin="0,-2,0,0"/>
                     </StackPanel>
                 </StackPanel>

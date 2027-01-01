@@ -19,7 +19,7 @@ internal sealed class WindowPickWindow : Window
     private readonly TaskCompletionSource<PickedWindow?> _tcs = new();
     private readonly Canvas _canvas = new();
     private readonly Rectangle _box = new() { Stroke = Brushes.DeepSkyBlue, StrokeThickness = 2, Fill = new SolidColorBrush(Color.FromArgb(36, 30, 144, 255)), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-    private readonly TextBlock _label = new() { Foreground = Brushes.White, FontSize = 13 };
+    private readonly TextBlock _label = new() { Foreground = Brushes.White, FontSize = 14 };
     private readonly Border _labelBg = new() { Background = new SolidColorBrush(Color.FromArgb(210, 0, 0, 0)), CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 5, 10, 5), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
     private readonly Border _hintBg = new() { Background = new SolidColorBrush(Color.FromArgb(160, 0, 0, 0)), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 8, 14, 8), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 40, 0, 0), IsHitTestVisible = false };
     private IntPtr _hover;
@@ -46,7 +46,7 @@ internal sealed class WindowPickWindow : Window
         SnapsToDevicePixels = true;
         FontFamily = (FontFamily)FindResource("UiFont");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         _hintBg.Child = new TextBlock { Text = "点击要选择的窗口，Esc 取消", Foreground = Brushes.White, FontSize = 14 };
         _labelBg.Child = _label;

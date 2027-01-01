@@ -63,9 +63,9 @@ internal sealed class CaptureOverlay : Window
     private static readonly FontFamily MagMono = new("Cascadia Mono, Consolas");
     private static readonly Brush MagMuted = Frozen(Color.FromArgb(0xA6, 0xFF, 0xFF, 0xFF));
     private readonly Border _magSwatch = new() { Width = 14, Height = 14, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), BorderBrush = Frozen(Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF)) };
-    private readonly TextBlock _magHex = new() { Foreground = Brushes.White, FontFamily = MagMono, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0) };
-    private readonly TextBlock _magRgb = new() { Foreground = MagMuted, FontFamily = MagMono, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _magPos = new() { Foreground = MagMuted, FontFamily = MagMono, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _magHex = new() { Foreground = Brushes.White, FontFamily = MagMono, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0) };
+    private readonly TextBlock _magRgb = new() { Foreground = MagMuted, FontFamily = MagMono, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _magPos = new() { Foreground = MagMuted, FontFamily = MagMono, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly Dictionary<ShotTool, Button> _toolButtons = new();
     private readonly List<Border> _swatches = new();
     private readonly List<Border> _widthDots = new();
@@ -103,7 +103,7 @@ internal sealed class CaptureOverlay : Window
         Title = "PopBar Screenshot";
         if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) FontFamily = uiFont;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
 
         _bg.Source = screen;
@@ -437,7 +437,7 @@ internal sealed class CaptureOverlay : Window
             MinWidth = 40, Background = Brushes.Transparent, BorderThickness = new Thickness(1), Padding = new Thickness(0),
             BorderBrush = new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)), Foreground = new SolidColorBrush(_color),
             CaretBrush = new SolidColorBrush(_color), FontSize = FontSizeFor(_width), FontWeight = FontWeights.SemiBold,
-            FontFamily = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("HarmonyOS Sans SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI"),
+            FontFamily = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("Segoe UI Variable Text, Microsoft YaHei UI, Microsoft YaHei, Segoe UI"),
             Template = MinimalTextBoxTemplate(),
         };
         Canvas.SetLeft(_editor, p.X);
@@ -563,7 +563,7 @@ internal sealed class CaptureOverlay : Window
         var done = new Border { CornerRadius = new CornerRadius(PlateRadius), Background = Accent, Height = ButtonSize, Padding = new Thickness(10, 0, 12, 0), Margin = new Thickness(4, 0, 0, 0), RenderTransformOrigin = new Point(0.5, 0.5) };
         var doneRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         doneRow.Children.Add(Centered(_host.Ui.Icon("check", IconSize - 2, Brushes.White)));
-        doneRow.Children.Add(new TextBlock { Text = "完成", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(5, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
+        doneRow.Children.Add(new TextBlock { Text = "完成", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12, Margin = new Thickness(5, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
         done.Child = doneRow;
         var doneBtn = new Button { Template = PlainButtonTemplate(), Content = done, Focusable = false, Cursor = Cursors.Hand, ToolTip = "复制到剪贴板  " + string.Join(" / ", new[] { "Enter", Shortcut.Display(_cfg.KeyCopy), "双击" }.Where(s => s.Length > 0)) };
         doneBtn.MouseEnter += (_, _) => done.Background = AccentStrong;
@@ -688,7 +688,7 @@ internal sealed class CaptureOverlay : Window
         var hint = new Border
         {
             CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 0, 5, 1), Background = Frozen(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
-            Child = new TextBlock { Text = "C 复制", Foreground = MagMuted, FontSize = 11, VerticalAlignment = VerticalAlignment.Center },
+            Child = new TextBlock { Text = "C 复制", Foreground = MagMuted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
         };
         // Row 1: swatch + hex, the copy hint on the right. Row 2: rgb, the position on the right.
         var colour = new DockPanel { LastChildFill = false, Margin = new Thickness(2, 8, 2, 0) };

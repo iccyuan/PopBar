@@ -44,7 +44,7 @@ internal sealed class RegionCaptureWindow : Window
         SnapsToDevicePixels = true;
         FontFamily = (FontFamily)FindResource("UiFont");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         _hintBg.Child = _hint;
         RenderOptions.SetClearTypeHint(_hintBg, ClearTypeHint.Enabled);

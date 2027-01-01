@@ -136,7 +136,7 @@ internal sealed class TextAnnot : Annot
     {
         if (string.IsNullOrEmpty(Text)) return;
         var b = new SolidColorBrush(Color); b.Freeze();
-        var ff = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("HarmonyOS Sans SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI");
+        var ff = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("Segoe UI Variable Text, Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
         var ft = new FormattedText(Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(ff, FontStyles.Normal, FontWeights.Medium, FontStretches.Normal),
             FontSize, b, PixelsPerDip);

@@ -7,7 +7,7 @@
         Topmost="True" ShowInTaskbar="False" ShowActivated="True"
         ResizeMode="NoResize" SizeToContent="Height" Width="440"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Fixed"
         FontFamily="{StaticResource UiFont}">
     <Window.Resources>
         <SolidColorBrush x:Key="PBg" Color="#CCFFFFFF"/>
@@ -50,7 +50,7 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Foreground" Value="{DynamicResource PFg}"/>
-            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="12,6"/>
             <Setter Property="Margin" Value="0,0,6,0"/>
             <Setter Property="Template">
@@ -209,6 +209,7 @@
                         </StackPanel>
                     </Button>
                     <Border x:Name="ThinkBody" ClipToBounds="False" BorderBrush="{DynamicResource PSource}" BorderThickness="2,0,0,0" Padding="10,0,0,0" Margin="1,4,0,0" RenderOptions.ClearTypeHint="Enabled">
+                        <StackPanel>
                         <RichTextBox x:Name="ThinkText" MaxHeight="160" FontSize="12" Background="Transparent" BorderThickness="0" Padding="0"
                                      Foreground="{DynamicResource PMuted}" SelectionBrush="{DynamicResource PAccent}" IsReadOnly="True"
                                      VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" RenderOptions.ClearTypeHint="Enabled">
@@ -235,9 +236,10 @@
                                 </Style>
                             </RichTextBox.Style>
                         </RichTextBox>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
-                <Grid x:Name="TextArea" ClipToBounds="False" RenderOptions.ClearTypeHint="Enabled">
+                <StackPanel x:Name="TextArea" ClipToBounds="False" RenderOptions.ClearTypeHint="Enabled">
                     <TextBox x:Name="ResultBox" MinHeight="60" MaxHeight="420" FontSize="14"
                              Background="Transparent" BorderThickness="0" Padding="0" Foreground="{DynamicResource PFg}"
                              CaretBrush="{DynamicResource PFg}" SelectionBrush="{DynamicResource PAccent}"
@@ -283,13 +285,13 @@
                             </Style>
                         </RichTextBox.Style>
                     </RichTextBox>
-                </Grid>
+                </StackPanel>
                 <!-- failures stand out instead of hiding in the grey status line -->
                 <Border x:Name="ErrorBox" CornerRadius="8" Background="{DynamicResource PErrBg}" Padding="10,8" Margin="0,4,0,2" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled">
                     <DockPanel>
                         <ui:IconImage Icon="circle-alert" Size="15" Brush="{DynamicResource PErrFg}" VerticalAlignment="Top" Margin="0,1,8,0"/>
                         <TextBox x:Name="ErrorText" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0"
-                                 FontSize="13" Foreground="{DynamicResource PErrFg}" SelectionBrush="{DynamicResource PAccent}" RenderOptions.ClearTypeHint="Enabled">
+                                 FontSize="12" Foreground="{DynamicResource PErrFg}" SelectionBrush="{DynamicResource PAccent}" RenderOptions.ClearTypeHint="Enabled">
                             <TextBox.Template>
                                 <ControlTemplate TargetType="TextBox">
                                     <ScrollViewer x:Name="PART_ContentHost" Background="Transparent" RenderOptions.ClearTypeHint="Enabled"/>

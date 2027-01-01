@@ -11,9 +11,9 @@
     <SolidColorBrush x:Key="BorderBrush" Color="#E5E7EB"/>
     <!-- cards and their row dividers: a hairline barely darker than the surface, not a frame -->
     <SolidColorBrush x:Key="CardBorderBrush" Color="#EEF0F3"/>
-    <SolidColorBrush x:Key="TextBrush" Color="#0F172A"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#111827"/>
     <SolidColorBrush x:Key="MutedBrush" Color="#475569"/>
-    <SolidColorBrush x:Key="SubtleTextBrush" Color="#5B6472"/>
+    <SolidColorBrush x:Key="SubtleTextBrush" Color="#525B68"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#2563EB"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#E8EFFF"/>
@@ -46,8 +46,8 @@
     <SolidColorBrush x:Key="PopupSelectedBrush" Color="#1F3B82F6"/>
     <SolidColorBrush x:Key="ScrollThumbBrush" Color="#C7CCD6"/>
 
-    <FontFamily x:Key="UiFont">HarmonyOS Sans SC, PingFang SC, MiSans, Source Han Sans SC, Sarasa UI SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI, sans-serif</FontFamily>
-    <FontFamily x:Key="DisplayFont">HarmonyOS Sans SC, PingFang SC, MiSans, Source Han Sans SC, Sarasa UI SC, Segoe UI Variable Display, Segoe UI Variable Text, Microsoft YaHei, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI Variable Text, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Segoe UI, sans-serif</FontFamily>
 
     <!-- ===== text ===== -->
     <Style TargetType="TextBlock">
@@ -95,7 +95,7 @@
     <Style TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
         <Setter Property="FontSize" Value="14"/>
-        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}"/>
@@ -437,8 +437,7 @@
                                 <Border CornerRadius="12" ui:Frost.IsGlass="True"/>
                                 <Border x:Name="DropDown" CornerRadius="12" Background="{DynamicResource PopupTintBrush}" Padding="4"
                                         UseLayoutRounding="True" SnapsToDevicePixels="True"
-                                        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" TextOptions.TextHintingMode="Fixed"
-                                        RenderOptions.ClearTypeHint="Enabled">
+                                        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Fixed">
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
                                     </ScrollViewer>
@@ -504,7 +503,7 @@
                                     <Border x:Name="Bd" CornerRadius="8" Padding="8,5" Background="Transparent">
                                         <StackPanel Orientation="Horizontal">
                                             <ui:IconImage x:Name="Chevron" Icon="chevron-right" Size="12" Brush="{DynamicResource MutedBrush}" Margin="0,0,8,0" RenderTransformOrigin="0.5,0.5"/>
-                                            <ContentPresenter ContentSource="Content" TextElement.Foreground="{DynamicResource MutedBrush}" TextElement.FontSize="12.5"/>
+                                            <ContentPresenter ContentSource="Content" TextElement.Foreground="{DynamicResource MutedBrush}" TextElement.FontSize="12"/>
                                         </StackPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
@@ -757,7 +756,7 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Bd" CornerRadius="10" Padding="12,9" Background="Transparent">
                         <StackPanel Orientation="Horizontal">
-                            <ui:IconImage x:Name="Icon" Icon="{TemplateBinding Tag}" Size="16" Brush="{DynamicResource MutedBrush}" Thickness="1.9" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <ui:IconImage x:Name="Icon" Icon="{TemplateBinding Tag}" Size="16" Brush="{DynamicResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                             <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
                         </StackPanel>
                     </Border>
@@ -818,13 +817,13 @@
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Padding" Value="10,7"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="12"/>
         <Setter Property="MaxWidth" Value="376"/>
         <Setter Property="HasDropShadow" Value="False"/>
         <Setter Property="UseLayoutRounding" Value="True"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
-        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale"/>
         <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
         <Setter Property="HorizontalOffset" Value="-8"/>
         <Setter Property="VerticalOffset" Value="-4"/>
@@ -859,13 +858,13 @@
         <Setter Property="MinWidth" Value="176"/>
         <Setter Property="Background" Value="{DynamicResource PopupTintBrush}"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="HasDropShadow" Value="False"/>
         <Setter Property="OverridesDefaultStyle" Value="True"/>
         <Setter Property="UseLayoutRounding" Value="True"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
-        <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale"/>
         <Setter Property="TextOptions.TextHintingMode" Value="Fixed"/>
         <Setter Property="Template">
             <Setter.Value>

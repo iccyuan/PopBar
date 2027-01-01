@@ -15,8 +15,10 @@ public static class LogoArt
     private static readonly Color To = Color.FromRgb(0x7C, 0x4D, 0xFF);
     private static readonly Color Dot = Color.FromRgb(0x5B, 0x6B, 0xFF);
 
+    private static readonly Dictionary<int, BitmapSource> Cache = new();
+
     /// <summary>The mark drawn into a <paramref name="s"/>×<paramref name="s"/> box. Small sizes drop fine detail.</summary>
-    public static Drawing Create(double s)
+    public static Drawing Create(double s, bool? tinyOverride = null)
     {
         var g = new DrawingGroup();
         using (var dc = g.Open())
@@ -29,7 +31,7 @@ public static class LogoArt
             var sheen = new LinearGradientBrush(Color.FromArgb(46, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), new Point(0, 0), new Point(0, 0.6));
             dc.DrawRoundedRectangle(sheen, null, tile, r, r);
 
-            bool tiny = s < 24;
+            bool tiny = tinyOverride ?? (s < 24);
 
             // Popup bar: white pill with a small tail pointing at the selection.
             double pw = s * (tiny ? 0.74 : 0.68), ph = s * (tiny ? 0.34 : 0.28);
@@ -70,16 +72,24 @@ public static class LogoArt
     /// <summary>Vector image for XAML (scales crisply to any size).</summary>
     public static ImageSource Image { get; } = Freeze(new DrawingImage(Create(64)));
 
-    /// <summary>Pixel-exact rendering at <paramref name="px"/> pixels, using the small-size variant when needed.</summary>
+    /// <summary>Pixel-exact 4x-supersampled rendering at <paramref name="px"/> physical pixels, using the small-size variant when needed.</summary>
     public static BitmapSource Render(int px)
     {
+        px = Math.Max(1, px);
+        lock (Cache)
+            if (Cache.TryGetValue(px, out var cached)) return cached;
+        int ss = px <= 128 ? 4 : 1;
+        int hi = px * ss;
         var v = new DrawingVisual();
         RenderOptions.SetEdgeMode(v, EdgeMode.Unspecified);
-        using (var dc = v.RenderOpen()) dc.DrawDrawing(Create(px));
-        var rtb = new RenderTargetBitmap(px, px, 96, 96, PixelFormats.Pbgra32);
+        using (var dc = v.RenderOpen()) dc.DrawDrawing(Create(hi, px < 24));
+        var rtb = new RenderTargetBitmap(hi, hi, 96, 96, PixelFormats.Pbgra32);
         rtb.Render(v);
-        rtb.Freeze();
-        return rtb;
+        BitmapSource bmp;
+        if (ss == 4) bmp = Icons.Downsample4x(rtb, px);
+        else { rtb.Freeze(); bmp = rtb; }
+        lock (Cache) Cache[px] = bmp;
+        return bmp;
     }
 
     /// <summary>Multi-size window icon (16…256) so the taskbar / alt-tab pick a sharp frame at any DPI.</summary>
@@ -123,4 +133,35 @@ public static class LogoArt
     }
 
     private static T Freeze<T>(T f) where T : Freezable { f.Freeze(); return f; }
+}
+
+/// <summary>Draws the PopBar mark 1:1 at the exact physical pixel resolution of the display (4x supersampled, zero scaling jaggies).</summary>
+public sealed class LogoImage : FrameworkElement
+{
+    public static readonly DependencyProperty SizeProperty = DependencyProperty.Register(nameof(Size), typeof(double), typeof(LogoImage),
+        new FrameworkPropertyMetadata(34.0, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public double Size { get => (double)GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
+
+    public LogoImage()
+    {
+        IsHitTestVisible = false;
+        SnapsToDevicePixels = true;
+        UseLayoutRounding = true;
+    }
+
+    protected override Size MeasureOverride(Size availableSize) => new(Size, Size);
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        int px = Math.Max(1, (int)Math.Round(Size * scale));
+        var bmp = LogoArt.Render(px);
+        double dip = px / scale;
+        double w = double.IsNaN(RenderSize.Width) || RenderSize.Width <= 0 ? Size : RenderSize.Width;
+        double h = double.IsNaN(RenderSize.Height) || RenderSize.Height <= 0 ? Size : RenderSize.Height;
+        double x = Math.Round((w - dip) / 2 * scale) / scale;
+        double y = Math.Round((h - dip) / 2 * scale) / scale;
+        dc.DrawImage(bmp, new Rect(x, y, dip, dip));
+    }
 }

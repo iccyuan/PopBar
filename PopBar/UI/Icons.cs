@@ -214,7 +214,9 @@ public static class Icons
         var key = $"{name}|{px}|{color}|{thicknessUnits}";
         lock (BitmapCache)
             if (BitmapCache.TryGetValue(key, out var cached)) return cached;
-        double s = px / 24.0;
+        int ss = px is > 0 and <= 128 ? 4 : 1;
+        int hi = Math.Max(1, px * ss);
+        double s = hi / 24.0;
         var brush = new SolidColorBrush(color);
         brush.Freeze();
         var visual = new DrawingVisual();
@@ -233,11 +235,47 @@ public static class Icons
             }
             dc.Pop();
         }
-        var rtb = new RenderTargetBitmap(px, px, 96, 96, PixelFormats.Pbgra32);
+        var rtb = new RenderTargetBitmap(hi, hi, 96, 96, PixelFormats.Pbgra32);
         rtb.Render(visual);
-        rtb.Freeze();
-        lock (BitmapCache) BitmapCache[key] = rtb;
-        return rtb;
+        BitmapSource bmp;
+        if (ss == 4) bmp = Downsample4x(rtb, px);
+        else { rtb.Freeze(); bmp = rtb; }
+        lock (BitmapCache) BitmapCache[key] = bmp;
+        return bmp;
+    }
+
+    /// <summary>Exact 4x4 box average in premultiplied Pbgra32 (64x effective AA coverage for crisp curves &amp; diagonals).</summary>
+    internal static BitmapSource Downsample4x(RenderTargetBitmap hi, int px)
+    {
+        int hiPx = px * 4, hiStride = hiPx * 4, dstStride = px * 4;
+        var src = new byte[hiPx * hiStride];
+        hi.CopyPixels(src, hiStride, 0);
+        var dst = new byte[px * dstStride];
+        for (int y = 0; y < px; y++)
+        {
+            int baseY = y * 4;
+            for (int x = 0; x < px; x++)
+            {
+                int b = 0, g = 0, r = 0, a = 0, baseX = x * 4;
+                for (int dy = 0; dy < 4; dy++)
+                {
+                    int row = (baseY + dy) * hiStride + baseX * 4;
+                    for (int dx = 0; dx < 4; dx++)
+                    {
+                        int i = row + dx * 4;
+                        b += src[i]; g += src[i + 1]; r += src[i + 2]; a += src[i + 3];
+                    }
+                }
+                int di = y * dstStride + x * 4;
+                dst[di] = (byte)((b + 8) >> 4);
+                dst[di + 1] = (byte)((g + 8) >> 4);
+                dst[di + 2] = (byte)((r + 8) >> 4);
+                dst[di + 3] = (byte)((a + 8) >> 4);
+            }
+        }
+        var bmp = BitmapSource.Create(px, px, 96, 96, PixelFormats.Pbgra32, null, dst, dstStride);
+        bmp.Freeze();
+        return bmp;
     }
 
     /// <summary>Names to offer in icon pickers: the built-in line icons, then the ones plugins registered.</summary>

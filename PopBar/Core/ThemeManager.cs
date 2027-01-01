@@ -177,9 +177,9 @@ internal static class ThemeManager
             Set("CardBrush", blur ? "#CCFFFFFF" : "#FFFFFFFF");
             Set("BorderBrush", "#FFE5E7EB");
             Set("CardBorderBrush", "#FFE9ECF0");
-            Set("TextBrush", "#FF0F172A");
+            Set("TextBrush", "#FF111827");
             Set("MutedBrush", "#FF475569");
-            Set("SubtleTextBrush", "#FF586170");
+            Set("SubtleTextBrush", "#FF525B68");
             Set("AccentBrush", "#FF3B82F6");
             Set("AccentHoverBrush", "#FF2563EB");
             Set("AccentSoftBrush", "#FFE8EFFF");

@@ -75,9 +75,9 @@ public static class CodeView
         var doc = new FlowDocument(para)
         {
             PagePadding = new Thickness(0),
-            FontFamily = new FontFamily("Cascadia Mono, Consolas, HarmonyOS Sans SC, Sarasa Mono SC, Microsoft YaHei"),
-            FontSize = 13,
-            LineHeight = 19,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas, Sarasa Mono SC, Microsoft YaHei UI, Microsoft YaHei"),
+            FontSize = 12,
+            LineHeight = 18,
         };
         var box = new RichTextBox
         {

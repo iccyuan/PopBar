@@ -19,7 +19,7 @@ internal sealed class RegionChrome
     private readonly IPluginHost _host;
     private readonly Window _frame;
     private readonly Window _bar;
-    private readonly TextBlock _status = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0), MinWidth = 120 };
+    private readonly TextBlock _status = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0), MinWidth = 120 };
     private readonly Ellipse _dot = new() { Width = 9, Height = 9, Fill = new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
     private Border? _pauseBtn;
 
@@ -105,7 +105,7 @@ internal sealed class RegionChrome
         };
         if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) w.FontFamily = uiFont;
         TextOptions.SetTextFormattingMode(w, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(w, TextRenderingMode.ClearType);
+        TextOptions.SetTextRenderingMode(w, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(w, TextHintingMode.Fixed);
         w.SourceInitialized += (_, _) => ShotNative.MakeOverlay(w, clickThrough);
         return w;
@@ -131,7 +131,7 @@ internal sealed class RegionChrome
         var hover = (Brush?)Application.Current?.TryFindResource("AccentHoverBrush") ?? Brushes.RoyalBlue;
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(_host.Ui.Icon("check", 15, Brushes.White));
-        row.Children.Add(new TextBlock { Text = label, Foreground = Brushes.White, FontWeight = FontWeights.Medium, FontSize = 13, Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = label, Foreground = Brushes.White, FontWeight = FontWeights.Medium, FontSize = 12, Margin = new Thickness(6, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
         var b = new Border { Height = 32, CornerRadius = new CornerRadius(8), Background = accent, Padding = new Thickness(10, 0, 12, 0), Margin = new Thickness(4, 0, 0, 0), Cursor = Cursors.Hand, Child = row };
         b.MouseEnter += (_, _) => b.Background = hover;
         b.MouseLeave += (_, _) => b.Background = accent;

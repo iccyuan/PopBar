@@ -512,7 +512,7 @@ public partial class PanelWindow : Window, IPanel
         Set("PBg", dark ? "#FF1F2430" : "#FFFFFFFF");
         Shadow.Background = pageBg;
         Set("PBorder", dark ? "#2EFFFFFF" : "#22000000");
-        Set("PFg", dark ? "#FFF3F4F6" : "#FF0F172A");
+        Set("PFg", dark ? "#FFF3F4F6" : "#FF111827");
         Set("PMuted", dark ? "#FFB0B8C5" : "#FF4B5563");
         Set("PHover", dark ? "#1FFFFFFF" : "#14000000");
         Set("PSource", dark ? "#16FFFFFF" : "#10000000");
@@ -661,7 +661,7 @@ public partial class PanelWindow : Window, IPanel
         var b = new Button
         {
             Style = (Style)Resources["PFooterBtn"],
-            Content = new TextBlock { Text = label, Foreground = (Brush)Resources["PFg"], FontSize = 13, FontWeight = FontWeights.Medium },
+            Content = new TextBlock { Text = label, Foreground = (Brush)Resources["PFg"], FontSize = 12 },
         };
         b.Click += (_, _) => { try { onClick(_answer.Text); } catch (Exception ex) { Log.Error("panel button", ex); } };
         FooterButtons.Children.Add(b);

@@ -120,11 +120,11 @@ internal partial class ServicesPage : SettingsPage
         bool selected = string.Equals(id, _shown, StringComparison.OrdinalIgnoreCase);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(new IconImage { Icon = ProviderItem.LogoOf(p), Size = 16, Brush = Res<Brush>("TextBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        row.Children.Add(new TextBlock { Text = p?.Name ?? id, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = p?.Name ?? id, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
         if (IsDefault(id))
         {
             var pill = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(6, 0, 6, 1), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Background = Res<Brush>("AccentSoftBrush"), ToolTip = "插件没有另选服务商时用这一家" };
-            pill.Child = new TextBlock { Text = "默认", FontSize = 11, Foreground = Res<Brush>("AccentHoverBrush") };
+            pill.Child = new TextBlock { Text = "默认", FontSize = 12, Foreground = Res<Brush>("AccentHoverBrush") };
             row.Children.Add(pill);
         }
         // Model and host, or what is still missing, on hover; an incomplete service also shows a warning mark.
@@ -227,7 +227,7 @@ internal partial class ServicesPage : SettingsPage
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             var brush = Res<Brush>("AccentHoverBrush");
             row.Children.Add(new IconImage { Icon = icon, Size = 13, Brush = brush, VerticalAlignment = VerticalAlignment.Center });
-            row.Children.Add(new TextBlock { Text = text, FontSize = 12.5, Foreground = brush, Margin = new Thickness(5, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = text, FontSize = 12, Foreground = brush, Margin = new Thickness(5, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center });
             LlmFeatureChips.Children.Add(new Border
             {
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 3, 10, 3), Margin = new Thickness(0, 0, 6, 6),

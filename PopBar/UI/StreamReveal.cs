@@ -101,7 +101,7 @@ internal sealed class StreamReveal
             if (text.Length > 0) Show(text);
         }
         else ((TextBox)_box).Text = text;
-        _predicted = double.NaN;
+        _predicted = text.Length > 0 ? Predict(text) : double.NaN;
         _follow = true;
         Start();
     }

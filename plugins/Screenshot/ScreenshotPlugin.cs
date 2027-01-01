@@ -188,11 +188,12 @@ public sealed class ScreenshotPlugin : IPopBarPlugin
             Child = new TextBlock
             {
                 Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, FontSize = 14,
-                FontFamily = Application.Current.TryFindResource("UiFont") as FontFamily ?? new FontFamily("HarmonyOS Sans SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI"),
+                FontFamily = Application.Current.TryFindResource("UiFont") as FontFamily ?? new FontFamily("Segoe UI Variable Text, Microsoft YaHei UI, Microsoft YaHei, Segoe UI"),
                 Foreground = (Brush?)Application.Current.TryFindResource("TextBrush") ?? Brushes.Black,
             },
         };
         TextOptions.SetTextFormattingMode(card, TextFormattingMode.Ideal);
+        TextOptions.SetTextRenderingMode(card, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(card, TextHintingMode.Fixed);
         card.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         card.Arrange(new Rect(card.DesiredSize));

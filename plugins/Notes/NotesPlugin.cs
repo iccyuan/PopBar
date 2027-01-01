@@ -183,7 +183,7 @@ internal sealed class NoteWindow : Window
         AllowsTransparency = true;
         if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) FontFamily = uiFont;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;

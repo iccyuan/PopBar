@@ -205,7 +205,7 @@ internal sealed class TranslateOverlay : Window
     private readonly double _s;
     private readonly Canvas _layer = new();
     private readonly Border _status = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 5, 12, 6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0), IsHitTestVisible = false };
-    private readonly TextBlock _statusText = new() { Foreground = Brushes.White, FontSize = 12.5 };
+    private readonly TextBlock _statusText = new() { Foreground = Brushes.White, FontSize = 12 };
     private readonly CancellationTokenSource _cts = new();
     private readonly ScreenTranslatePlugin.Settings _cfg;
     private List<(Rect Bounds, double LineHeight, string Source, string Text)> _items = new();
@@ -230,7 +230,7 @@ internal sealed class TranslateOverlay : Window
         SnapsToDevicePixels = true;
         if (Application.Current?.TryFindResource("UiFont") is FontFamily uiFont) FontFamily = uiFont;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-        TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Grayscale);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
         WindowStartupLocation = WindowStartupLocation.Manual;
 
@@ -289,9 +289,10 @@ internal sealed class TranslateOverlay : Window
             var tb = new TextBlock
             {
                 Text = text, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(fg),
-                FontFamily = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("HarmonyOS Sans SC, Segoe UI Variable Text, Microsoft YaHei, Segoe UI"), Width = box.Width,
+                FontFamily = Application.Current?.TryFindResource("UiFont") as FontFamily ?? new FontFamily("Segoe UI Variable Text, Microsoft YaHei UI, Microsoft YaHei, Segoe UI"), Width = box.Width,
             };
             TextOptions.SetTextFormattingMode(tb, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(tb, TextRenderingMode.Grayscale);
             TextOptions.SetTextHintingMode(tb, TextHintingMode.Fixed);
             // Largest font (capped by the original line height) whose wrapped text fits the paragraph box.
             double size = Math.Clamp(lh / _s * 0.8, 8, 28);
