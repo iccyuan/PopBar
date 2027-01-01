@@ -325,9 +325,19 @@ public partial class PanelWindow : Window, IPanel
         }
         return Compose(text, lo);
 
-        double Measure(string s) => new FormattedText(s, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(SourceText.FontFamily, SourceText.FontStyle, SourceText.FontWeight, SourceText.FontStretch),
-            SourceText.FontSize, Brushes.Black, null, TextOptions.GetTextFormattingMode(SourceText), VisualTreeHelper.GetDpi(this).PixelsPerDip) { MaxTextWidth = width }.Height;
+        double Measure(string s)
+        {
+            double scale = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            if (DirectWriteTextEngine.IsAvailable)
+            {
+                var sz = DirectWriteTextEngine.Measure(s, SourceText.FontFamily, SourceText.FontSize, SourceText.FontWeight, SourceText.FontStyle,
+                    width, double.PositiveInfinity, TextWrapping.Wrap, TextTrimming.None, TextAlignment.Left, scale);
+                if (sz.Height > 0) return sz.Height;
+            }
+            return new FormattedText(s, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+                new Typeface(SourceText.FontFamily, SourceText.FontStyle, SourceText.FontWeight, FontStretches.Normal),
+                SourceText.FontSize, Brushes.Black, null, TextOptions.GetTextFormattingMode(SourceText), scale) { MaxTextWidth = width }.Height;
+        }
 
         static string Compose(string s, int keep)
         {
@@ -657,11 +667,11 @@ public partial class PanelWindow : Window, IPanel
 
     public void AddButton(string label, Action<string> onClick, string? icon = null) => Ui(() =>
     {
-        // Explicit TextBlock so the app-wide implicit TextBlock style cannot recolor the label.
+        // Explicit DWriteText so the footer button uses the same DirectWrite + Direct2D pipeline as the panel chrome.
         var b = new Button
         {
             Style = (Style)Resources["PFooterBtn"],
-            Content = new TextBlock { Text = label, Foreground = (Brush)Resources["PFg"], FontSize = 12 },
+            Content = new DWriteText { Text = label, Foreground = (Brush)Resources["PFg"], FontSize = 12, FontFamily = FontFamily },
         };
         b.Click += (_, _) => { try { onClick(_answer.Text); } catch (Exception ex) { Log.Error("panel button", ex); } };
         FooterButtons.Children.Add(b);

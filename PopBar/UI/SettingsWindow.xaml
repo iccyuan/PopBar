@@ -5,7 +5,9 @@
         Title="PopBar 设置" Icon="{x:Static ui:LogoArt.WindowIcon}" Width="880" Height="660" MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBgBrush}"
+        Foreground="{DynamicResource TextBrush}"
         FontFamily="{StaticResource UiFont}"
+        FontSize="14"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Auto" TextOptions.TextHintingMode="Fixed">
     <!-- Glass frame over the whole window so Mica shows through. The caption buttons are ours (top right): DWM's would
@@ -25,8 +27,8 @@
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,0,0,22">
                     <ui:LogoImage Size="34" VerticalAlignment="Center"/>
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="PopBar" FontSize="18" FontWeight="Bold"/>
-                        <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" Margin="0,-2,0,0"/>
+                        <ui:DWriteText Text="PopBar" FontSize="18" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}"/>
+                        <ui:DWriteText x:Name="VersionText" Style="{StaticResource DwMuted}" Margin="0,-2,0,0"/>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Top">
@@ -38,12 +40,12 @@
                     <RadioButton x:Name="NavProxy" Style="{StaticResource NavItem}" Content="代理" Tag="globe" Checked="Nav_Checked"/>
                     <RadioButton x:Name="NavAbout" Style="{StaticResource NavItem}" Content="关于" Tag="info" Checked="Nav_Checked"/>
                 </StackPanel>
-                <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Style="{StaticResource Muted}" Margin="10,0,0,0" Text=""/>
+                <ui:DWriteText x:Name="StatusText" DockPanel.Dock="Bottom" VerticalAlignment="Bottom" Style="{StaticResource DwMuted}" Margin="10,0,0,0" Text=""/>
             </DockPanel>
         </Border>
 
         <!-- window title drawn by us (DWM only draws the caption buttons when the frame is extended) -->
-        <TextBlock Grid.Column="0" Text="PopBar 设置" Style="{StaticResource Muted}" Margin="22,13,0,0" VerticalAlignment="Top" IsHitTestVisible="False"/>
+        <ui:DWriteText Grid.Column="0" Text="PopBar 设置" Style="{StaticResource DwMuted}" Margin="22,13,0,0" VerticalAlignment="Top" IsHitTestVisible="False"/>
 
         <!-- content -->
         <!-- Spacing lives on the content, not the ScrollViewer: its padding would clip scrolled cards at a hard line. -->
@@ -111,7 +113,7 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Text="有未保存的更改" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            <ui:DWriteText Text="有未保存的更改" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </DockPanel>
                 </Grid>

@@ -8,14 +8,14 @@
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="启用 PopBar" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="启用 PopBar" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="关闭后不再弹出操作条"/>
                         </StackPanel>
                     <CheckBox x:Name="EnabledSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">
-                    <TextBlock Text="开机自动启动" VerticalAlignment="Center"/>
+                    <ui:DWriteText Text="开机自动启动" VerticalAlignment="Center"/>
                     <CheckBox x:Name="AutoStartSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
@@ -25,7 +25,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="托盘图标左键" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="托盘图标左键" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="双击总是打开设置，右键是菜单"/>
                     </StackPanel>
                     <ComboBox x:Name="TrayClickCombo" Grid.Column="1" Width="230" VerticalAlignment="Center"
@@ -38,18 +38,18 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="托盘右键菜单" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="托盘右键菜单" VerticalAlignment="Center"/>
                         <ui:InfoTip x:Name="TrayMenuTip"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="TrayMenuSummary" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ui:DWriteText x:Name="TrayMenuSummary" Style="{StaticResource DwMuted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                         <Button Content="自定义" Click="TrayMenu_Click"/>
                     </StackPanel>
                 </Grid>
             </StackPanel>
         </Border>
 
-        <TextBlock Style="{StaticResource H2}" Text="触发方式"/>
+        <ui:DWriteText Style="{StaticResource DwH2}" Text="触发方式"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
@@ -58,7 +58,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="呼出按键（含终端）" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="呼出按键（含终端）" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="必须绑定单键或组合键，单纯划选文字不会弹出也不会触碰剪贴板。单键（如 Alt / F8）：用鼠标选中文字后 4 秒内单独轻按弹出；组合键（如 Alt+Q / Ctrl+Shift+Space）：选中后随时直接按下弹出（支持键盘选字与终端）。终端里仅使用安全方式取词，绝不发送 Ctrl+C 中断命令。"/>
                     </StackPanel>
                     <ui:KeyCaptureBox x:Name="ShowKeyBox" Grid.Column="1" Mode="SingleOrChord" VerticalAlignment="Center"/>
@@ -67,31 +67,31 @@
                 <StackPanel x:Name="MouseGesturesPanel">
                     <Grid Style="{StaticResource Row}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="鼠标拖动选择文本" VerticalAlignment="Center"/>
+                            <ui:DWriteText Text="鼠标拖动选择文本" VerticalAlignment="Center"/>
                             <ui:InfoTip x:Name="MouseGesturesTip" Text="仅在呼出按键为单键时生效：先用鼠标选词，4 秒内轻按单键呼出；绑定组合键时随时可直接按下（含键盘选字）。"/>
                         </StackPanel>
                         <CheckBox x:Name="DragSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                     </Grid>
                     <Rectangle Style="{StaticResource RowSep}"/>
                     <Grid Style="{StaticResource Row}">
-                        <TextBlock Text="双击 / 三击选中" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="双击 / 三击选中" VerticalAlignment="Center"/>
                         <CheckBox x:Name="DblSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                     </Grid>
                     <Rectangle Style="{StaticResource RowSep}"/>
                     <Grid Style="{StaticResource Row}">
-                        <TextBlock Text="Shift + 点击扩展选择" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="Shift + 点击扩展选择" VerticalAlignment="Center"/>
                         <CheckBox x:Name="ShiftSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                     </Grid>
                 </StackPanel>
             </StackPanel>
         </Border>
 
-        <TextBlock Style="{StaticResource H2}" Text="取词"/>
+        <ui:DWriteText Style="{StaticResource DwH2}" Text="取词"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="读不出文字时模拟复制" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="读不出文字时模拟复制" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="仅在按下呼出按键时触发。大多数程序可直接读出选中的文字；少数读不出的（自绘界面、部分 Electron 应用）会模拟 Ctrl+C 复制后还原剪贴板；终端里改用安全快捷键（Ctrl+Insert 等），绝不发送 Ctrl+C。"/>
                     </StackPanel>
                     <CheckBox x:Name="FallbackSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
@@ -99,25 +99,25 @@
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="Java 程序直接取词" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="Java 程序直接取词" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="启用 Java Access Bridge（同 jabswitch -enable），IntelliJ IDEA 等 Java 程序不用 Ctrl+C 也能取词。对之后启动的 Java 程序生效，已打开的需重启。"/>
                     </StackPanel>
                     <CheckBox x:Name="JavaBridgeSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Switch_Changed" Unchecked="Switch_Changed"/>
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">
-                    <TextBlock Text="最大文本长度（超过不弹出）" VerticalAlignment="Center"/>
+                    <ui:DWriteText Text="最大文本长度（超过不弹出）" VerticalAlignment="Center"/>
                     <TextBox x:Name="MaxLenBox" Width="90" HorizontalAlignment="Right" VerticalAlignment="Center" TextChanged="Changed"/>
                 </Grid>
             </StackPanel>
         </Border>
 
-        <TextBlock Style="{StaticResource H2}" Text="外观"/>
+        <ui:DWriteText Style="{StaticResource DwH2}" Text="外观"/>
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <Grid Style="{StaticResource Row}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="主题" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="主题" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="跟随系统时随 Windows 深浅色切换"/>
                         </StackPanel>
                     <ComboBox x:Name="ThemeCombo" Width="160" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -125,13 +125,13 @@
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">
-                    <TextBlock Text="按钮显示文字标签" VerticalAlignment="Center"/>
+                    <ui:DWriteText Text="按钮显示文字标签" VerticalAlignment="Center"/>
                     <CheckBox x:Name="LabelsSw" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="Instant_Changed" Unchecked="Instant_Changed"/>
                 </Grid>
                 <Rectangle Style="{StaticResource RowSep}"/>
                 <Grid Style="{StaticResource Row}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="最多显示按钮数" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="最多显示按钮数" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="超出的折叠进「更多」"/>
                     </StackPanel>
                     <ComboBox x:Name="MaxItemsCombo" Width="160" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -144,12 +144,12 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,12,8">
-                        <TextBlock Text="毛玻璃不透明度" VerticalAlignment="Center"/>
+                        <ui:DWriteText Text="毛玻璃不透明度" VerticalAlignment="Center"/>
                         <ui:InfoTip Text="越低越透"/>
                         </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Slider x:Name="BlurSlider" Width="180" Minimum="40" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="BlurSlider_ValueChanged"/>
-                        <TextBlock x:Name="BlurValueText" Width="40" Margin="10,0,0,0" VerticalAlignment="Center" TextAlignment="Right"/>
+                        <ui:DWriteText x:Name="BlurValueText" Width="40" Margin="10,0,0,0" VerticalAlignment="Center" TextAlignment="Right"/>
                     </StackPanel>
                 </Grid>
             </StackPanel>

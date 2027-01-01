@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:ui="clr-namespace:PopBar.UI">
 
     <!-- Palette defaults (light). ThemeManager overwrites these keys at runtime; everything binds with DynamicResource. -->
@@ -73,6 +74,25 @@
         <Setter Property="FontSize" Value="12"/>
         <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}"/>
     </Style>
+    <Style x:Key="DwH1" TargetType="ui:DWriteText">
+        <Setter Property="FontSize" Value="22"/>
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,0,0,18"/>
+    </Style>
+    <Style x:Key="DwH2" TargetType="ui:DWriteText">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="4,20,0,8"/>
+    </Style>
+    <Style x:Key="DwMuted" TargetType="ui:DWriteText">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
 
     <!-- ===== card ===== -->
     <Style x:Key="Card" TargetType="Border">
@@ -109,6 +129,9 @@
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}">
                             <ContentPresenter.Resources>
+                                <DataTemplate DataType="{x:Type sys:String}">
+                                    <ui:DWriteText Text="{Binding}"/>
+                                </DataTemplate>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                 </Style>
@@ -141,6 +164,9 @@
                     <Border x:Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="White">
                             <ContentPresenter.Resources>
+                                <DataTemplate DataType="{x:Type sys:String}">
+                                    <ui:DWriteText Text="{Binding}"/>
+                                </DataTemplate>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="White"/>
                                 </Style>
@@ -757,7 +783,13 @@
                     <Border x:Name="Bd" CornerRadius="10" Padding="12,9" Background="Transparent">
                         <StackPanel Orientation="Horizontal">
                             <ui:IconImage x:Name="Icon" Icon="{TemplateBinding Tag}" Size="16" Brush="{DynamicResource MutedBrush}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                            <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}">
+                                <ContentPresenter.Resources>
+                                    <DataTemplate DataType="{x:Type sys:String}">
+                                        <ui:DWriteText Text="{Binding}"/>
+                                    </DataTemplate>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
                         </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -840,6 +872,9 @@
                         <Border CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" RenderOptions.ClearTypeHint="Enabled">
                             <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}">
                                 <ContentPresenter.Resources>
+                                    <DataTemplate DataType="{x:Type sys:String}">
+                                        <ui:DWriteText Text="{Binding}" TextWrapping="Wrap"/>
+                                    </DataTemplate>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="TextWrapping" Value="Wrap"/>
                                         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -900,14 +935,17 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <ContentPresenter ContentSource="Icon" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center">
+                            <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}">
                                 <ContentPresenter.Resources>
+                                    <DataTemplate DataType="{x:Type sys:String}">
+                                        <ui:DWriteText Text="{Binding}"/>
+                                    </DataTemplate>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}"/>
                                     </Style>
                                 </ContentPresenter.Resources>
                             </ContentPresenter>
-                            <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="24,0,0,0" VerticalAlignment="Center"/>
+                            <ui:DWriteText Grid.Column="2" Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="24,0,0,0" VerticalAlignment="Center"/>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -934,7 +972,13 @@
                         <StackPanel Orientation="Horizontal">
                             <ContentPresenter x:Name="IconSlot" ContentSource="Icon" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                                              TextElement.Foreground="{TemplateBinding Foreground}">
+                                <ContentPresenter.Resources>
+                                    <DataTemplate DataType="{x:Type sys:String}">
+                                        <ui:DWriteText Text="{Binding}"/>
+                                    </DataTemplate>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
                         </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>

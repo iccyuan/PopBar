@@ -8,7 +8,7 @@
                 <Button Content="恢复默认" Click="ResetActions_Click" Margin="0,0,8,0"/>
                 <Button Style="{StaticResource AccentButton}" Content="＋ 添加动作" Click="AddAction_Click"/>
             </StackPanel>
-            <TextBlock Style="{StaticResource H2}" Text="操作条上的动作" Margin="4,0,0,0" VerticalAlignment="Center"/>
+            <ui:DWriteText Style="{StaticResource DwH2}" Text="操作条上的动作" Margin="4,0,0,0" VerticalAlignment="Center"/>
         </DockPanel>
 
         <ListBox x:Name="ActionsList" Style="{StaticResource PlainList}" AllowDrop="True" DragOver="ActionsList_DragOver" Drop="ActionsList_Drop">
@@ -32,8 +32,8 @@
                                 <ui:IconImage Icon="{Binding Def.Icon}" Size="18" Brush="{DynamicResource AccentHoverBrush}"/>
                             </Border>
                             <StackPanel Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Label}" FontSize="14"/>
-                                <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                <ui:DWriteText Text="{Binding Label}" FontSize="14"/>
+                                <ui:DWriteText Text="{Binding Summary}" Style="{StaticResource DwMuted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                             </StackPanel>
                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
                                 <Button Style="{StaticResource IconButton}" ToolTip="{Binding EditTip}" Click="EditAction_Click">
@@ -68,12 +68,12 @@
                                 </Border>
                                 <!-- the whole title area folds / unfolds the group, like the chevron -->
                                 <StackPanel Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Center" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="GroupToggle_Click">
-                                    <TextBlock Text="{Binding Name}" FontSize="14"/>
-                                    <TextBlock Text="{Binding Note}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                    <ui:DWriteText Text="{Binding Name}" FontSize="14"/>
+                                    <ui:DWriteText Text="{Binding Note}" Style="{StaticResource DwMuted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                                 </StackPanel>
                                 <!-- count + expander sit at the right, where plain rows keep their switch -->
                                 <Border Grid.Column="3" CornerRadius="10" Padding="9,2,9,3" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding CountText}" FontSize="12" Foreground="{DynamicResource AccentHoverBrush}"/>
+                                    <ui:DWriteText Text="{Binding CountText}" FontSize="12" Foreground="{DynamicResource AccentHoverBrush}"/>
                                 </Border>
                                 <Button Grid.Column="4" Style="{StaticResource IconButton}" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="收起 / 展开" Click="GroupToggle_Click">
                                     <ui:IconImage Icon="{Binding ChevronIcon}" Size="16" Brush="{DynamicResource MutedBrush}"/>
@@ -102,8 +102,8 @@
                                                     <ui:IconImage Icon="{Binding Def.Icon}" Size="15" Brush="{DynamicResource AccentHoverBrush}"/>
                                                 </Border>
                                                 <StackPanel Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Label}"/>
-                                                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                                    <ui:DWriteText Text="{Binding Label}"/>
+                                                    <ui:DWriteText Text="{Binding Summary}" Style="{StaticResource DwMuted}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0">
                                                     <Button Style="{StaticResource IconButton}" ToolTip="{Binding EditTip}" Click="EditAction_Click">

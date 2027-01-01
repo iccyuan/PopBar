@@ -18,7 +18,9 @@ internal sealed class EditDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         SetResourceReference(BackgroundProperty, "WindowBgBrush");
+        SetResourceReference(ForegroundProperty, "TextBrush");
         FontFamily = (System.Windows.Media.FontFamily)FindResource("UiFont");
+        FontSize = 14;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.Auto);
         TextOptions.SetTextHintingMode(this, TextHintingMode.Fixed);
@@ -29,8 +31,8 @@ internal sealed class EditDialog : Window
 
         var root = new StackPanel { Margin = new Thickness(24, 12, 24, 20) };
         RenderOptions.SetClearTypeHint(root, ClearTypeHint.Enabled);
-        var heading = new TextBlock { Text = title, Margin = new Thickness(-2, 0, 0, 10), IsHitTestVisible = false };
-        heading.Style = (Style)FindResource("Muted");
+        var heading = new DWriteText { Text = title, Margin = new Thickness(-2, 0, 0, 10), IsHitTestVisible = false };
+        heading.Style = (Style)FindResource("DwMuted");
         root.Children.Add(heading);
 
         // Text sits on Mica here, so give it an opaque card for ClearType.

@@ -5,9 +5,9 @@
     <StackPanel>
         <Border Style="{StaticResource Card}" Padding="20,18">
             <StackPanel>
-                <TextBlock FontSize="16" FontWeight="SemiBold" Text="PopBar"/>
-                <TextBlock x:Name="AboutVersion" Style="{StaticResource Muted}" Margin="0,2,0,12"/>
-                <TextBlock Text="Windows 上的 PopClip：选中文本后立刻弹出操作条。C# / WPF / .NET，不抢焦点，功能以插件组织。" Margin="0,0,0,12"/>
+                <ui:DWriteText FontSize="16" FontWeight="SemiBold" Text="PopBar"/>
+                <ui:DWriteText x:Name="AboutVersion" Style="{StaticResource DwMuted}" Margin="0,2,0,12"/>
+                <ui:DWriteText Text="Windows 上的 PopClip：选中文本后立刻弹出操作条。C# / WPF / .NET，不抢焦点，功能以插件组织。" TextWrapping="Wrap" Margin="0,0,0,12"/>
                 <TextBlock>
                     <Run Text="配置目录："/><Hyperlink Click="OpenConfigDir_Click"><Run x:Name="ConfigPathRun"/></Hyperlink>
                 </TextBlock>
@@ -19,14 +19,14 @@
                 </TextBlock>
             </StackPanel>
         </Border>
-        <TextBlock Style="{StaticResource H2}" Text="使用提示"/>
+        <ui:DWriteText Style="{StaticResource DwH2}" Text="使用提示"/>
         <Border Style="{StaticResource Card}" Padding="20,14">
             <StackPanel>
-                <TextBlock Margin="0,3" Text="• 拖选、双击或 Shift+点击选中文本后，操作条出现在鼠标附近；点击其他地方、滚轮或按任意键即消失。"/>
-                <TextBlock Margin="0,3" Text="• 网址类动作用 {text} 代表 URL 编码后的选中内容，{raw} 为原文。"/>
-                <TextBlock Margin="0,3" Text="• 翻译 / AI 结果显示在浮动面板，点击面板外关闭，图钉可固定。"/>
-                <TextBlock Margin="0,3" Text="• Ctrl+Alt+O 框选屏幕任意区域做 OCR 取词（可在插件页改热键）。"/>
-                <TextBlock Margin="0,3" Text="• 少数程序（自绘界面、部分 Electron 应用）读不出选中的文字，要靠模拟 Ctrl+C 取词，见「通用 → 读不出文字时模拟 Ctrl+C」。"/>
+                <ui:DWriteText Margin="0,3" TextWrapping="Wrap" Text="• 拖选、双击或 Shift+点击选中文本后，操作条出现在鼠标附近；点击其他地方、滚轮或按任意键即消失。"/>
+                <ui:DWriteText Margin="0,3" TextWrapping="Wrap" Text="• 网址类动作用 {text} 代表 URL 编码后的选中内容，{raw} 为原文。"/>
+                <ui:DWriteText Margin="0,3" TextWrapping="Wrap" Text="• 翻译 / AI 结果显示在浮动面板，点击面板外关闭，图钉可固定。"/>
+                <ui:DWriteText Margin="0,3" TextWrapping="Wrap" Text="• Ctrl+Alt+O 框选屏幕任意区域做 OCR 取词（可在插件页改热键）。"/>
+                <ui:DWriteText Margin="0,3" TextWrapping="Wrap" Text="• 少数程序（自绘界面、部分 Electron 应用）读不出选中的文字，要靠模拟 Ctrl+C 取词，见「通用 → 读不出文字时模拟 Ctrl+C」。"/>
             </StackPanel>
         </Border>
     </StackPanel>

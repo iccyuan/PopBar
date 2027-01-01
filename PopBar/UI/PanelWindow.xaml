@@ -134,10 +134,10 @@
                 </Grid.ColumnDefinitions>
                 <ui:IconImage x:Name="TitleIcon" Size="17" Brush="{DynamicResource PAccent}" Margin="16,0,8,0" VerticalAlignment="Center"/>
                 <DockPanel Grid.Column="1" VerticalAlignment="Center" LastChildFill="False">
-                    <TextBlock x:Name="TitleText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource PFg}" TextTrimming="CharacterEllipsis"/>
+                    <ui:DWriteText x:Name="TitleText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource PFg}" TextTrimming="CharacterEllipsis"/>
                     <!-- who produced the result (translation provider, model...) -->
                     <Border x:Name="BadgeBox" DockPanel.Dock="Left" Margin="8,0,0,0" Padding="8,1,8,2" CornerRadius="9" Background="{DynamicResource PSource}" VerticalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock x:Name="BadgeText" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxWidth="180"/>
+                        <ui:DWriteText x:Name="BadgeText" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxWidth="180"/>
                     </Border>
                 </DockPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,10,0">
@@ -156,7 +156,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                <ui:DWriteText x:Name="StatusText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                 <StackPanel x:Name="FooterButtons" Grid.Column="1" Orientation="Horizontal"/>
             </Grid>
 
@@ -166,7 +166,7 @@
                 <Border x:Name="SourceBox" CornerRadius="8" Background="{DynamicResource PSource}" Padding="10,6" Margin="0,0,0,10" Visibility="Collapsed">
                     <Grid>
                         <ScrollViewer x:Name="SourceScroll" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Style="{StaticResource PBodyScroll}" RenderOptions.ClearTypeHint="Enabled">
-                            <TextBlock x:Name="SourceText" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxHeight="52" TextWrapping="Wrap" RenderOptions.ClearTypeHint="Enabled"/>
+                            <ui:DWriteText x:Name="SourceText" FontSize="12" Foreground="{DynamicResource PMuted}" TextTrimming="CharacterEllipsis" MaxHeight="52" TextWrapping="Wrap"/>
                         </ScrollViewer>
                         <!-- icon-only toggle in the corner, over the text's reserved right margin: double chevron, plain until hovered -->
                         <Button x:Name="SourceExpandBtn" Visibility="Collapsed" Click="SourceExpand_Click" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-3"
@@ -204,7 +204,7 @@
                         </Button.Template>
                         <StackPanel Orientation="Horizontal">
                             <ui:IconImage Icon="sparkles" Size="13" Brush="{DynamicResource PMuted}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="ThinkHeader" Text="思考中…" FontSize="12" Foreground="{DynamicResource PMuted}" Margin="6,0,4,1" VerticalAlignment="Center"/>
+                            <ui:DWriteText x:Name="ThinkHeader" Text="思考中…" FontSize="12" Foreground="{DynamicResource PMuted}" Margin="6,0,4,1" VerticalAlignment="Center"/>
                             <ui:IconImage x:Name="ThinkChevron" Icon="chevron-down" Size="13" Brush="{DynamicResource PMuted}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>

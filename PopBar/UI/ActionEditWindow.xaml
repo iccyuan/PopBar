@@ -4,20 +4,21 @@
         xmlns:ui="clr-namespace:PopBar.UI"
         Title="编辑动作" Width="560" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{DynamicResource WindowBgBrush}" FontFamily="{StaticResource UiFont}"
+        Background="{DynamicResource WindowBgBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}" FontSize="14"
         UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Auto" TextOptions.TextHintingMode="Fixed">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="40" GlassFrameThickness="-1" ResizeBorderThickness="0" CornerRadius="0" UseAeroCaptionButtons="True"/>
     </WindowChrome.WindowChrome>
     <Window.Resources>
-        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Style x:Key="FieldLabel" TargetType="ui:DWriteText">
             <Setter Property="Margin" Value="0,10,0,5"/>
             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
     </Window.Resources>
     <StackPanel Margin="24,12,24,20" RenderOptions.ClearTypeHint="Enabled">
-        <TextBlock Text="编辑动作" Style="{StaticResource Muted}" Margin="-2,0,0,10" IsHitTestVisible="False"/>
+        <ui:DWriteText Text="编辑动作" Style="{StaticResource DwMuted}" Margin="-2,0,0,10" IsHitTestVisible="False"/>
         <Border Style="{StaticResource Card}" Padding="16,6,16,14">
         <StackPanel>
         <Grid>
@@ -27,17 +28,17 @@
                 <ColumnDefinition Width="200"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Style="{StaticResource FieldLabel}" Text="名称"/>
+                <ui:DWriteText Style="{StaticResource FieldLabel}" Text="名称"/>
                 <TextBox x:Name="LabelBox"/>
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock Style="{StaticResource FieldLabel}" Text="图标"/>
+                <ui:DWriteText Style="{StaticResource FieldLabel}" Text="图标"/>
                 <ComboBox x:Name="IconCombo">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
                                 <ui:IconImage Icon="{Binding Name}" Size="16" Brush="{DynamicResource TextBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                                <ui:DWriteText Text="{Binding Name}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
@@ -45,11 +46,11 @@
             </StackPanel>
         </Grid>
 
-        <TextBlock Style="{StaticResource FieldLabel}" Text="类型"/>
+        <ui:DWriteText Style="{StaticResource FieldLabel}" Text="类型"/>
         <ComboBox x:Name="TypeCombo" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="TypeCombo_SelectionChanged"/>
 
         <StackPanel x:Name="UrlPanel">
-            <TextBlock Style="{StaticResource FieldLabel}" Text="网址模板（{text} = URL 编码后的选中内容，{raw} = 原文）"/>
+            <ui:DWriteText Style="{StaticResource FieldLabel}" Text="网址模板（{text} = URL 编码后的选中内容，{raw} = 原文）"/>
             <TextBox x:Name="UrlBox"/>
         </StackPanel>
 
@@ -61,20 +62,20 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="转换"/>
+                    <ui:DWriteText Style="{StaticResource FieldLabel}" Text="转换"/>
                     <ComboBox x:Name="OpCombo" DisplayMemberPath="Value" SelectedValuePath="Key"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="模板（可选，{text} = 转换结果，如 「{text}」）"/>
+                    <ui:DWriteText Style="{StaticResource FieldLabel}" Text="模板（可选，{text} = 转换结果，如 「{text}」）"/>
                     <TextBox x:Name="TemplateBox"/>
                 </StackPanel>
             </Grid>
         </StackPanel>
 
         <StackPanel x:Name="CommandPanel">
-            <TextBlock Style="{StaticResource FieldLabel}" Text="命令（可执行文件路径，支持 %环境变量%）"/>
+            <ui:DWriteText Style="{StaticResource FieldLabel}" Text="命令（可执行文件路径，支持 %环境变量%）"/>
             <TextBox x:Name="CommandBox"/>
-            <TextBlock Style="{StaticResource FieldLabel}" Text="参数（{text} = 选中内容，按一个完整参数传入；脚本里也可读环境变量 POPBAR_TEXT）"/>
+            <ui:DWriteText Style="{StaticResource FieldLabel}" Text="参数（{text} = 选中内容，按一个完整参数传入；脚本里也可读环境变量 POPBAR_TEXT）"/>
             <TextBox x:Name="ArgsBox"/>
         </StackPanel>
 
@@ -85,16 +86,16 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock Style="{StaticResource FieldLabel}" Text="显示条件"/>
+                <ui:DWriteText Style="{StaticResource FieldLabel}" Text="显示条件"/>
                 <ComboBox x:Name="MatchCombo" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="MatchCombo_SelectionChanged"/>
             </StackPanel>
             <StackPanel Grid.Column="2" x:Name="RegexPanel">
-                <TextBlock Style="{StaticResource FieldLabel}" Text="正则表达式（忽略大小写）"/>
+                <ui:DWriteText Style="{StaticResource FieldLabel}" Text="正则表达式（忽略大小写）"/>
                 <TextBox x:Name="RegexBox"/>
             </StackPanel>
         </Grid>
 
-        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" Visibility="Collapsed"/>
+        <ui:DWriteText x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" Margin="0,10,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
         </StackPanel>
         </Border>
 

@@ -249,13 +249,18 @@ public partial class PopupWindow : Window, IPopupPresenter
         SetBrush("BarSepBrush", light ? "#24000000" : "#30FFFFFF");
         var solid = new SolidColorBrush(ThemeManager.BlurTint(!light, blurActive: false));
         solid.Freeze();
+        DWriteText.SetSurfaceHint(Bar, solid.Color);
         Resources["MenuBrush"] = solid;
         Background = solid;
         if (_hwnd != IntPtr.Zero) Acrylic.ApplyBorderlessSurface(this, !light);
         if (_menuWindow != null)
         {
             _menuWindow.Background = solid;
-            if (_menuBorder != null) _menuBorder.Background = solid;
+            if (_menuBorder != null)
+            {
+                _menuBorder.Background = solid;
+                DWriteText.SetSurfaceHint(_menuBorder, solid.Color);
+            }
             if (_menuHwnd != IntPtr.Zero) Acrylic.ApplyBorderlessSurface(_menuWindow, !light);
         }
     }
@@ -498,11 +503,10 @@ public partial class PopupWindow : Window, IPopupPresenter
             DockPanel.SetDock(caret, Dock.Right);
             content.Children.Add(caret);
         }
-        content.Children.Add(new TextBlock
+        content.Children.Add(new DWriteText
         {
             Text = label, Foreground = fg, FontSize = 14,
             FontFamily = (FontFamily)FindResource("UiFont"),
-            UseLayoutRounding = true, SnapsToDevicePixels = true,
             Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
         });
         var btn = new Button { Style = (Style)Resources["MenuButton"], Content = content };
@@ -551,11 +555,10 @@ public partial class PopupWindow : Window, IPopupPresenter
         content.Children.Add(icon);
         if (showLabel && !string.IsNullOrWhiteSpace(label))
         {
-            content.Children.Add(new TextBlock
+            content.Children.Add(new DWriteText
             {
                 Text = label, Foreground = fg, FontSize = 14,
                 FontFamily = (FontFamily)FindResource("UiFont"),
-                UseLayoutRounding = true, SnapsToDevicePixels = true,
                 Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
             });
         }
